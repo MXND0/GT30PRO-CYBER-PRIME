@@ -1,0 +1,2659 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GT 30 PRO CYBER PRIME v1.5.2-beta — CYBERxEVO</title>
+<link rel="stylesheet" href="/internal/insets.css">
+<style>
+  :root {
+    --bg: #050507;
+    --panel: #0b0c10;
+    --panel-2: #111319;
+    --header-top: #10070b;
+    --scanline: rgba(0, 255, 102, 0.025);
+    --red: #ff1744;
+    --red-dim: rgba(255, 23, 68, 0.22);
+    --red-glow: 0 0 10px rgba(255, 23, 68, 0.55);
+    --green: #00ff66;
+    --green-dim: rgba(0, 255, 102, 0.16);
+    --green-glow: 0 0 10px rgba(0, 255, 102, 0.55);
+    --amber: #ffb300;
+    --amber-dim: rgba(255, 179, 0, 0.14);
+    --cyan: #29e6ff;
+    --cyan-dim: rgba(41, 230, 255, 0.08);
+    --text: #e6ffe9;
+    --muted: #7c8b82;
+    --border: #241820;
+    --border-soft: #1d2621;
+    --btn-bg: #101414;
+    --input-bg: #060809;
+    --console-bg: #030405;
+    --mono: "JetBrains Mono", "Fira Code", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    padding: calc(12px + var(--window-inset-top, 0px)) 12px calc(24px + var(--window-inset-bottom, 0px)) 12px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.45;
+    min-height: 100vh;
+    position: relative;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      var(--scanline) 0px,
+      var(--scanline) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    z-index: 900;
+  }
+
+  .terminal-header {
+    background: linear-gradient(180deg, var(--header-top) 0%, var(--panel) 100%);
+    border: 1px solid var(--red);
+    box-shadow: var(--red-glow), inset 0 0 18px var(--red-dim);
+    border-radius: 6px;
+    padding: 10px 8px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+
+  .ascii-wrap {
+    margin: 0;
+    text-align: center;
+    font-size: clamp(6.4px, 1.95vw, 10.5px);
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    white-space: pre;
+    overflow-x: auto;
+  }
+  .ascii-red { color: var(--red); text-shadow: var(--red-glow); }
+  .ascii-green { color: var(--green); text-shadow: var(--green-glow); }
+
+  .sub-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--red);
+    font-size: 10px;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-weight: 700;
+    font-size: 9.5px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  .badge-on { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); box-shadow: var(--green-glow); }
+  .badge-off { background: var(--red-dim); color: var(--red); border: 1px solid var(--red); box-shadow: var(--red-glow); }
+  .badge-beta { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber); }
+  .badge-theme {
+    background: var(--cyan-dim);
+    color: var(--cyan);
+    border: 1px solid var(--cyan);
+    cursor: pointer;
+    font-family: var(--mono);
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+
+  .tab-btn {
+    background: var(--panel);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 2px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: center;
+  }
+  .tab-btn.active {
+    background: var(--red-dim);
+    color: var(--green);
+    border-color: var(--red);
+    box-shadow: var(--red-glow);
+  }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--red);
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .card.green-accent { border-left-color: var(--green); }
+  .card.amber-accent { border-left-color: var(--amber); }
+  .card.cyan-accent { border-left-color: var(--cyan); }
+
+  .card-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--red);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+  }
+  .card.green-accent .card-title { color: var(--green); }
+  .card.amber-accent .card-title { color: var(--amber); }
+  .card.cyan-accent .card-title { color: var(--cyan); }
+
+  .title-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .help-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    background: var(--btn-bg);
+    color: var(--cyan);
+    border: 1px solid var(--cyan);
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .help-btn:active { transform: scale(0.94); }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .stat-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    padding: 7px 8px;
+    min-width: 0;
+  }
+  .stat-label { font-size: 9px; color: var(--muted); text-transform: uppercase; }
+  .stat-val {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--green);
+    margin-top: 2px;
+    overflow-wrap: break-word;
+    line-height: 1.35;
+  }
+  .stat-val.warn { color: var(--red); text-shadow: var(--red-glow); }
+  .stat-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 3px;
+  }
+  .stat-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--green);
+    white-space: nowrap;
+  }
+  .stat-line .k { font-size: 9.5px; color: var(--muted); font-weight: 400; }
+  .stat-line.warn .v { color: var(--red); text-shadow: var(--red-glow); }
+
+  .info-banner {
+    display: none;
+    background: var(--amber-dim);
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    border-radius: 4px;
+    padding: 7px 9px;
+    font-size: 10px;
+    line-height: 1.4;
+    margin-bottom: 8px;
+  }
+
+  .dirty-banner {
+    display: none;
+    background: var(--amber-dim);
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    border-radius: 4px;
+    padding: 7px 9px;
+    font-size: 10.5px;
+    font-weight: 700;
+    margin-top: 6px;
+    margin-bottom: 4px;
+    text-align: center;
+  }
+
+  .sens-strip {
+    background: var(--cyan-dim);
+    border: 1px solid var(--border-soft);
+    border-left: 2px solid var(--cyan);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 9.8px;
+    color: var(--cyan);
+    margin-top: -2px;
+    margin-bottom: 7px;
+    line-height: 1.38;
+  }
+
+  .last-change-card {
+    background: var(--green-dim);
+    border: 1px solid var(--border-soft);
+    border-left: 3px solid var(--cyan);
+    border-radius: 4px;
+    padding: 7px 9px;
+    margin-bottom: 10px;
+    font-size: 10px;
+  }
+  .last-change-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--cyan);
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .last-change-body { color: var(--text); opacity: 0.92; }
+
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .btn {
+    background: var(--btn-bg);
+    color: var(--text);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    padding: 9px 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: transform 0.08s ease, border-color 0.15s ease;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn.selected {
+    background: var(--green-dim);
+    border-color: var(--green);
+    color: var(--green);
+    box-shadow: var(--green-glow);
+  }
+  .btn.danger {
+    background: var(--red-dim);
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .btn.primary {
+    background: var(--green-dim);
+    border-color: var(--green);
+    color: var(--green);
+  }
+  .btn.amber {
+    background: var(--amber-dim);
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+  .btn.amber-pulse {
+    background: var(--amber-dim);
+    border-color: var(--amber);
+    color: var(--amber);
+    box-shadow: 0 0 12px var(--amber-dim);
+  }
+  .btn-sm { padding: 5px 8px; font-size: 10px; }
+  .btn-xs { padding: 3px 6px; font-size: 9.5px; }
+  .btn-full { width: 100%; margin-top: 6px; }
+
+  .ctrl-pair {
+    display: flex;
+    gap: 4px;
+    align-items: stretch;
+  }
+  .ctrl-pair .btn { flex: 1; }
+
+  .pill-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+
+  .hint-txt {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+
+  .cfg-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    margin-bottom: 6px;
+  }
+  .cfg-info { flex: 1; min-width: 0; }
+  .cfg-name { font-size: 11px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 5px; }
+  .cfg-desc { font-size: 9.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+  .cfg-ctrl { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+  .range-wrap {
+    background: var(--panel-2);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    padding: 8px;
+    margin-bottom: 6px;
+  }
+  .range-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .range-input {
+    width: 100%;
+    accent-color: var(--amber);
+  }
+
+  .search-input, .select-box, .text-input {
+    background: var(--input-bg);
+    border: 1px solid var(--green);
+    border-radius: 4px;
+    color: var(--green);
+    font-family: var(--mono);
+    outline: none;
+  }
+  .search-input, .text-input {
+    width: 100%;
+    padding: 8px 10px;
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  .search-input::placeholder, .text-input::placeholder { color: var(--muted); }
+  .select-box {
+    font-size: 10px;
+    padding: 4px 5px;
+    border-color: var(--border-soft);
+  }
+
+  .app-list {
+    max-height: 360px;
+    overflow-y: auto;
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    background: var(--input-bg);
+  }
+
+  .app-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .app-row:last-child { border-bottom: none; }
+  .app-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .app-pkg {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app-sub {
+    font-size: 9.5px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app-tag { font-size: 9px; color: var(--green); margin-top: 1px; }
+  .app-tag.xarena { color: var(--red); }
+  .app-tag-ts { color: var(--amber); font-weight: 700; }
+  .app-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    padding-top: 3px;
+  }
+
+  /* Theme Swatch Grid */
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .theme-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: left;
+    font-family: var(--mono);
+    color: var(--text);
+  }
+  .theme-card.active {
+    border-color: var(--green);
+    background: var(--green-dim);
+    box-shadow: var(--green-glow);
+  }
+  .theme-dots {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .theme-dot-row {
+    display: flex;
+    gap: 3px;
+  }
+  .theme-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    border: 1px solid rgba(255,255,255,0.25);
+  }
+  .theme-meta { min-width: 0; }
+  .theme-name { font-size: 10.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .theme-tag { font-size: 8.8px; color: var(--muted); }
+
+  .manual-item {
+    background: var(--panel-2);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    margin-bottom: 6px;
+    overflow: hidden;
+  }
+  .manual-hdr {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: transparent;
+    border: none;
+    color: var(--green);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 8px 9px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .manual-body {
+    display: none;
+    padding: 6px 9px 8px 9px;
+    font-size: 10px;
+    color: var(--text);
+    opacity: 0.9;
+    line-height: 1.45;
+    border-top: 1px dashed var(--border-soft);
+  }
+  .manual-item.open .manual-body { display: block; }
+
+  .console-box {
+    background: var(--console-bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    padding: 8px;
+    font-size: 10.5px;
+    max-height: 165px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--green);
+  }
+  .console-line-err { color: var(--red); }
+
+  /* Modals */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 3, 5, 0.84);
+    z-index: 1200;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: 100%;
+    max-width: 470px;
+    max-height: 86vh;
+    overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid var(--cyan);
+    box-shadow: 0 0 22px var(--cyan-dim);
+    border-radius: 6px;
+    padding: 12px;
+  }
+  .modal-box.warn-mode {
+    border-color: var(--amber);
+    box-shadow: 0 0 22px var(--amber-dim);
+  }
+  .modal-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--cyan);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .modal-box.warn-mode .modal-title { color: var(--amber); }
+  .modal-kv {
+    background: var(--input-bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 10.5px;
+    color: var(--green);
+    margin-bottom: 8px;
+    word-break: break-word;
+  }
+  .modal-sec { margin-bottom: 7px; font-size: 10.5px; line-height: 1.45; }
+  .modal-sec strong { color: var(--amber); font-size: 10px; text-transform: uppercase; display: block; margin-bottom: 1px; }
+  .modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="terminal-header">
+  <pre class="ascii-wrap"><span class="ascii-red"> #### ## ## ####  #### ####  </span><span class="ascii-green">    </span><span class="ascii-red"> #### ## ##  ### </span>
+<span class="ascii-red">##    ## ## ## ## ##   ## ## </span><span class="ascii-green">\\//</span><span class="ascii-red"> ##   ## ## ## ##</span>
+<span class="ascii-red">##     ###  ####  ###  ####  </span><span class="ascii-green"> &gt;&lt; </span><span class="ascii-red"> ###  ## ## ## ##</span>
+<span class="ascii-red">##      #   ## ## ##   ## #  </span><span class="ascii-green">//\\</span><span class="ascii-red"> ##    ###  ## ##</span>
+<span class="ascii-red"> ####   #   ####  #### ## ## </span><span class="ascii-green">    </span><span class="ascii-red"> ####   #    ### </span></pre>
+  <div class="sub-bar">
+    <span>GT 30 PRO CYBER PRIME v1.5.2-beta // MT6897</span>
+    <span class="title-actions">
+      <button id="themeQuickBtn" class="badge badge-theme" onclick="openThemeModal()">TEMA</button>
+      <span class="badge badge-beta">BETA</span>
+      <span id="daemonBadge" class="badge badge-off">● CHECKING</span>
+    </span>
+  </div>
+</div>
+
+<!-- LIVE LAST CHANGE FEEDBACK STRIP -->
+<div id="lastChangeCard" class="last-change-card">
+  <div class="last-change-head">
+    <span id="lcTitle">[ESTADO] Módulo listo — toca [?] en cualquier función para ver qué hace</span>
+    <button class="help-btn" onclick="openHelp('overview')">?</button>
+  </div>
+  <div id="lcBody" class="last-change-body">Cada cambio mostrará aquí y en ventana emergente qué se ajustó, su propósito real en XOS 16.3.0 y cómo se revierte.</div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('dash', this)">[01] ESTADO</button>
+  <button class="tab-btn" onclick="switchTab('tsafe', this)">[02] T-SAFE</button>
+  <button class="tab-btn" onclick="switchTab('games', this)">[03] JUEGOS</button>
+  <button class="tab-btn" onclick="switchTab('tools', this)">[04] MANUAL</button>
+</div>
+
+<!-- TAB 1: TELEMETRY & MODES -->
+<div id="tab-dash" class="section active">
+  <div class="card green-accent">
+    <div class="card-title">
+      <span>&gt;_ TELEMETRÍA THERMALHAL AIDL 3</span>
+      <span class="title-actions">
+        <button class="help-btn" onclick="openHelp('telemetry')">?</button>
+        <button class="btn btn-sm primary" onclick="refreshStatus()">SYNC</button>
+      </span>
+    </div>
+    <div class="grid-2">
+      <div class="stat-box">
+        <div class="stat-label">Modo Activo / Panel</div>
+        <div id="stMode" class="stat-val">--</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Batería / Board NTC</div>
+        <div class="stat-stack">
+          <div id="rowBat" class="stat-line"><span class="k">Bat</span><span id="vBat" class="v">--</span></div>
+          <div class="stat-line"><span class="k">Board</span><span id="vBrd" class="v">--</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="stat-box">
+        <div class="stat-label">SoC / CPU</div>
+        <div class="stat-stack">
+          <div id="rowSoc" class="stat-line"><span class="k">SoC</span><span id="vSoc" class="v">--</span></div>
+          <div id="rowCpu" class="stat-line"><span class="k">CPU</span><span id="vCpu" class="v">--</span></div>
+        </div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">GPU / Skin</div>
+        <div class="stat-stack">
+          <div id="rowGpu" class="stat-line"><span class="k">GPU</span><span id="vGpu" class="v">--</span></div>
+          <div id="rowSkin" class="stat-line"><span class="k">Skin</span><span id="vSkin" class="v">--</span></div>
+        </div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Throttle / HAL</div>
+        <div class="stat-stack">
+          <div id="rowHal" class="stat-line"><span class="k">HAL</span><span id="vTlbl" class="v">--</span></div>
+          <div id="rowMali" class="stat-line"><span class="k">Mali</span><span id="vMali" class="v">--</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:6px;">
+      <div class="stat-box">
+        <div class="stat-label">Juego en Primer Plano</div>
+        <div id="stGame" class="stat-val" style="font-size:11px;">none (IDLE)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">HWUI / FPS / ADPF</div>
+        <div id="stHwui" class="stat-val">--</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>&gt;_ CONTROLADOR DE PERFIL</span>
+      <span class="title-actions">
+        <span id="ctrlHint" style="color:var(--green)">AUTO</span>
+        <button class="help-btn" onclick="openHelp('profileCtrl')">?</button>
+      </span>
+    </div>
+    <div class="btn-grid">
+      <div class="ctrl-pair">
+        <button id="btnAuto" class="btn" onclick="setControl('AUTO','BALANCED')">[AUTO-PILOT]</button>
+        <button class="help-btn" onclick="openHelp('modeAuto')">?</button>
+      </div>
+      <div class="ctrl-pair">
+        <button id="btnEsports" class="btn" onclick="setControl('MANUAL','ESPORTS')">[ESPORTS]</button>
+        <button class="help-btn" onclick="openHelp('modeEsports')">?</button>
+      </div>
+      <div class="ctrl-pair">
+        <button id="btnBalanced" class="btn" onclick="setControl('MANUAL','BALANCED')">[BALANCED]</button>
+        <button class="help-btn" onclick="openHelp('modeBalanced')">?</button>
+      </div>
+      <div class="ctrl-pair">
+        <button id="btnThermal" class="btn" onclick="setControl('MANUAL','THERMAL_SAFE')">[THERMAL SAFE]</button>
+        <button class="help-btn" onclick="openHelp('modeThermalSafe')">?</button>
+      </div>
+    </div>
+    <div id="rootNotice" class="hint-txt">Entorno detectado: comprobando privilegios...</div>
+  </div>
+
+  <div class="card green-accent">
+    <div class="card-title">
+      <span>&gt;_ NOTIFICACIÓN / HUD EN JUEGO</span>
+      <span class="title-actions">
+        <span id="hudLabel">EVENT</span>
+        <button class="help-btn" onclick="openHelp('hudControl')">?</button>
+      </span>
+    </div>
+    <div class="pill-row">
+      <button id="hEVENT" class="btn btn-sm" onclick="setHudMode('EVENT')">EVENT</button>
+      <button id="hTOAST_60S" class="btn btn-sm" onclick="setHudMode('TOAST_60S')">TOAST 60s</button>
+      <button id="hHUD_60S" class="btn btn-sm" onclick="setHudMode('HUD_60S')">HUD 60s</button>
+      <button id="hOFF" class="btn btn-sm danger" onclick="setHudMode('OFF')">OFF</button>
+    </div>
+    <button class="btn btn-sm primary btn-full" onclick="openSilenceChannel()">[SILENCIAR CANAL SHELL EN ANDROID]</button>
+    <div id="hudHint" class="hint-txt">EVENT: 1 alerta al entrar + solo si cambia modo térmico.</div>
+  </div>
+</div>
+
+<!-- TAB 2: GLOBAL THERMAL_SAFE PRE-CONFIGURATOR -->
+<div id="tab-tsafe" class="section">
+  <div class="card amber-accent">
+    <div class="card-title">
+      <span>&gt;_ THERMAL_SAFE GLOBAL (PLANTILLA)</span>
+      <span class="title-actions">
+        <span id="tsBadge" class="badge badge-beta">AUTO</span>
+        <button class="help-btn" onclick="openHelp('tsOverview')">?</button>
+      </span>
+    </div>
+    <div class="hint-txt" style="margin-top:0;margin-bottom:8px;">
+      Define aquí la configuración <b>Global</b> de THERMAL_SAFE. Si quieres parámetros distintos para un juego en concreto, usa su botón <b>[T-SAFE]</b> en la pestaña <b>[03] JUEGOS</b>.
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Sensibilidad térmica (cuándo entra) <button class="help-btn" onclick="openHelp('tsSens')">?</button></div>
+        <div class="cfg-desc">Calibrada con los límites reales del GT 30 Pro (SoC/GPU usan filtro anti-pico 24s).</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="tsSensSel" class="select-box" onchange="onTsSensChange()">
+          <option value="CONSERVADOR">CONSERVADOR</option>
+          <option value="ESTANDAR">ESTANDAR</option>
+          <option value="GAMING">GAMING</option>
+        </select>
+      </div>
+    </div>
+    <div id="tsSensInfo" class="sens-strip">ESTANDAR (COMP/BAT): Bat &ge; 42.5°C | Skin &ge; 47.5°C | SoC/GPU &ge; 97.0°C (24s). +1°C/+2°C con Bypass/AC.</div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Modo del perfil THERMAL_SAFE <button class="help-btn" onclick="openHelp('tsMode')">?</button></div>
+        <div class="cfg-desc">AUTO usa calibración segura MT6897 (90Hz / 52%). CUSTOM aplica tus valores de abajo.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="tsModeSel" class="select-box" onchange="onTsModeChange()">
+          <option value="AUTO">AUTO (Defecto)</option>
+          <option value="CUSTOM">CUSTOM (Mío)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Tasa de refresco en THERMAL_SAFE <button class="help-btn" onclick="openHelp('tsRr')">?</button></div>
+        <div class="cfg-desc">Cambia `tran_refresh_mode` al entrar y restaura tu valor exacto (ej. 10000 Auto) al salir.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="tsRrSel" class="select-box" onchange="markTsCustom()">
+          <option value="off">Sistema (No tocar)</option>
+          <option value="90">90 Hz (Suave/Frío)</option>
+          <option value="60">60 Hz (Máx. alivio)</option>
+          <option value="120">120 Hz (Fijo)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="range-wrap">
+      <div class="range-head">
+        <span>UI-CPU HWUI en THERMAL_SAFE <button class="help-btn" onclick="openHelp('tsHwui')">?</button></span>
+        <span id="tsHwuiVal" style="color:var(--amber);">52% (Ref. AOSP: 70%)</span>
+      </div>
+      <input id="tsHwuiRange" class="range-input" type="range" min="45" max="65" step="1" value="52" oninput="onTsHwuiSlide(this.value)">
+      <div class="hint-txt" style="margin-top:2px;">Rango seguro 45%–65%. Default calibrado: 52% (el estándar real de Android sin modificar es 70%).</div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">ADPF HWUI Hint Manager <button class="help-btn" onclick="openHelp('adpfHwui')">?</button></div>
+        <div class="cfg-desc">`debug.hwui.use_hint_manager` — permite que HWUI reporte carga al Power HAL.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="tsHintSel" class="select-box" onchange="markTsCustom()">
+          <option value="1">ON (true)</option>
+          <option value="0">OFF (false)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">ADPF SurfaceFlinger CPU Hint <button class="help-btn" onclick="openHelp('adpfSf')">?</button></div>
+        <div class="cfg-desc">`debug.sf.enable_adpf_cpu_hint` — ayuda al compositor a evitar caídas por picos.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="tsSfSel" class="select-box" onchange="markTsCustom()">
+          <option value="1">ON (true)</option>
+          <option value="0">OFF (false)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Uncap 60 Hz al entrar en THERMAL_SAFE <button class="help-btn" onclick="openHelp('tsUncap')">?</button></div>
+        <div class="cfg-desc">Restaura límites estándar de frame rate para frenar calor o los mantiene si el juego lo pide.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="tsUncapSel" class="select-box" onchange="markTsCustom()">
+          <option value="0">Restaurar límite</option>
+          <option value="1">Mantener regla</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Prioridad si el juego ya fijó Hz <button class="help-btn" onclick="openHelp('tsOvrr')">?</button></div>
+        <div class="cfg-desc">Si fijaste 120 Hz en [03] JUEGOS, "Mantener Hz juego" conserva 120 Hz; cambia a "Bajar con T-SAFE" para reducirlos al calentarse.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="tsOvrrSel" class="select-box" onchange="markTsCustom()">
+          <option value="0">Mantener Hz juego</option>
+          <option value="1">Bajar con T-SAFE</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Trim ligero de caché al entrar <button class="help-btn" onclick="openHelp('tsTrim')">?</button></div>
+        <div class="cfg-desc">Libera caché pasiva (`RUNNING_LOW`, sin cerrar apps útiles) si falta RAM libre.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="tsTrimSel" class="select-box" onchange="markTsCustom()">
+          <option value="0">OFF (Defecto)</option>
+          <option value="1">ON al entrar</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="tsDirtyBanner" class="dirty-banner">[!] Tienes cambios sin guardar — pulsa [GUARDAR CONFIG T-SAFE] abajo para aplicarlos.</div>
+
+    <div class="btn-grid" style="margin-top:8px;">
+      <button id="btnSaveTs" class="btn amber" onclick="saveThermalSafeConfig()">[GUARDAR CONFIG T-SAFE]</button>
+      <button class="btn primary" onclick="resetThermalSafeDefaults()">[RESTAURAR AUTO]</button>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3: GAMES, XARENA & PER-GAME RULES + PER-GAME T-SAFE -->
+<div id="tab-games" class="section">
+  <div class="card green-accent">
+    <div class="card-title">
+      <span>&gt;_ JUEGOS, XARENA Y T-SAFE POR JUEGO</span>
+      <span class="title-actions">
+        <button class="help-btn" onclick="openHelp('gamesTab')">?</button>
+        <button class="btn btn-sm primary" onclick="syncXArena()">RESCAN</button>
+      </span>
+    </div>
+    <div id="gmBanner" class="info-banner"></div>
+    <input id="appSearch" class="search-input" type="text" placeholder="> Buscar juego o paquete..." oninput="renderApps()">
+    <div id="gamesSummary" style="font-size:10px;color:var(--muted);margin-bottom:6px;">Cargando apps instaladas...</div>
+    <div id="appList" class="app-list"></div>
+  </div>
+</div>
+
+<!-- TAB 4: THEMES, OPTIONS, TOOLS & COMPLETE MODULE GUIDE -->
+<div id="tab-tools" class="section">
+  <div class="card cyan-accent">
+    <div class="card-title">
+      <span>&gt;_ TEMAS CYBERPUNK (BASE + 10 ESTILOS)</span>
+      <span class="title-actions">
+        <span id="curThemeLbl" style="color:var(--green);font-size:9.5px;">CYBER PRIME</span>
+        <button class="help-btn" onclick="openHelp('themesDoc')">?</button>
+      </span>
+    </div>
+    <div id="inlineThemeGrid" class="theme-grid"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>&gt;_ OPCIONES GLOBALES Y SEGURIDAD</span>
+      <button class="help-btn" onclick="openHelp('globalOpts')">?</button>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Ventana explicativa al cambiar ajustes <button class="help-btn" onclick="openHelp('popupPref')">?</button></div>
+        <div class="cfg-desc">Muestra un aviso detallado cada vez que tocas un botón o parámetro.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <button id="btnPopupToggle" class="btn btn-sm primary" onclick="togglePopupPref()">ON</button>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Telemetría FPS en vivo (SurfaceFlinger) <button class="help-btn" onclick="openHelp('liveFps')">?</button></div>
+        <div class="cfg-desc">Mide FPS reales del juego en shell puro (0 MB extra) para HUD, WebUI e historial.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <button id="optLiveFps" class="btn btn-sm" onclick="toggleOpt('ENABLE_LIVE_FPS', 'liveFps')">ON</button>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">ADPF SurfaceFlinger Hint <button class="help-btn" onclick="openHelp('adpfSf')">?</button></div>
+        <div class="cfg-desc">`debug.sf.enable_adpf_cpu_hint` — activo en modos normales/gaming.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <button id="optSfAdpf" class="btn btn-sm" onclick="toggleOpt('ENABLE_SF_ADPF_HINT', 'adpfSf')">ON</button>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">ADPF HWUI Hint Manager <button class="help-btn" onclick="openHelp('adpfHwui')">?</button></div>
+        <div class="cfg-desc">`debug.hwui.use_hint_manager` — necesario para que UI-CPU % funcione.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <button id="optKeepAdpf" class="btn btn-sm" onclick="toggleOpt('KEEP_ADPF_ENABLED', 'adpfHwui')">ON</button>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Uncap 60 Hz Global <button class="help-btn" onclick="openHelp('globalUncap')">?</button></div>
+        <div class="cfg-desc">Mejor dejarlo OFF y activarlo solo por juego si un título se traba en 60 Hz.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <button id="optUncap" class="btn btn-sm" onclick="toggleOpt('GLOBAL_UNCAP_60HZ', 'globalUncap')">OFF</button>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">AOT Inteligente en Pantalla Apagada <button class="help-btn" onclick="openHelp('idleAot')">?</button></div>
+        <div class="cfg-desc">Compila 1 juego pendiente (`verify`) en reposo (&ge;30% bat, fresco, aborta al despertar).</div>
+      </div>
+      <div class="cfg-ctrl">
+        <button id="optIdleAot" class="btn btn-sm" onclick="toggleOpt('ENABLE_IDLE_AOT', 'idleAot')">ON</button>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Pre-limpieza RAM para Emuladores <button class="help-btn" onclick="openHelp('emuMem')">?</button></div>
+        <div class="cfg-desc">Recorta caché (`RUNNING_LOW`) protegiendo música, llamadas y mensajería.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <button id="optEmuMem" class="btn btn-sm" onclick="toggleOpt('ENABLE_EMU_MEM_PREP', 'emuMem')">ON</button>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Guardián Térmico en Modo MANUAL <button class="help-btn" onclick="openHelp('thermalGuard')">?</button></div>
+        <div class="cfg-desc">Protege tu equipo entrando en THERMAL_SAFE si supera umbrales críticos.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <button id="optTGuard" class="btn btn-sm" onclick="toggleOpt('ENABLE_THERMAL_GUARD', 'thermalGuard')">ON</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>&gt;_ ACCIONES DEL MÓDULO</span></div>
+    <div class="btn-grid">
+      <button class="btn primary" onclick="compileGames()">[ART BOOST JUEGOS]</button>
+      <button class="btn" onclick="restartDaemon()">[REINICIAR DAEMON]</button>
+      <button class="btn" onclick="loadSessionLog()">[HISTORIAL TÉRMICO]</button>
+      <button class="btn danger" onclick="clearConsole()">[LIMPIAR CONSOLA]</button>
+    </div>
+    <div id="aotStateTxt" class="hint-txt">Estado AOT en reposo: --</div>
+  </div>
+
+  <div class="card green-accent">
+    <div class="card-title"><span>&gt;_ HISTORIAL (MODOS / TÉRMICA / T-SAFE / HZ / FPS)</span></div>
+    <div id="sessionBox" class="console-box">Pulsa [HISTORIAL TÉRMICO] para cargar tus partidas...</div>
+  </div>
+
+  <div class="card green-accent">
+    <div class="card-title">
+      <span>&gt;_ MANUAL COMPLETO: QUÉ HACE EL MÓDULO POR DENTRO</span>
+      <span style="font-size:9.5px;color:var(--muted)">TOCA PARA VER</span>
+    </div>
+    <div id="manualAccordion"></div>
+  </div>
+</div>
+
+<!-- SHARED LIVE CONSOLE -->
+<div class="card" style="margin-bottom:0;">
+  <div class="card-title"><span>&gt;_ TERMINAL OUTPUT</span><span id="bridgeTag" style="color:var(--muted)">CYBERxEVO</span></div>
+  <div id="termLog" class="console-box">[BOOT] GT 30 PRO CYBER PRIME v1.5.2-beta Console Ready.</div>
+</div>
+
+<!-- INFO / EXPLANATION POPUP MODAL -->
+<div id="infoModal" class="modal-backdrop" onclick="if(event.target===this) closeInfoModal()">
+  <div id="infoModalBox" class="modal-box">
+    <div class="modal-title">
+      <span id="mTitle">Información</span>
+      <button class="btn btn-xs danger" onclick="closeInfoModal()">X</button>
+    </div>
+    <div id="mValue" class="modal-kv" style="display:none;"></div>
+    <div class="modal-sec"><strong>¿Qué hace?</strong><span id="mWhat"></span></div>
+    <div class="modal-sec"><strong>¿Para qué sirve?</strong><span id="mWhy"></span></div>
+    <div class="modal-sec"><strong>Cuándo actúa / Cómo se revierte</strong><span id="mSafe"></span></div>
+    <div class="modal-actions">
+      <button id="mMuteBtn" class="btn btn-sm" style="display:none;" onclick="muteAutoPopups()">Desactivar popups auto</button>
+      <button class="btn btn-sm primary" onclick="closeInfoModal()">ENTENDIDO</button>
+    </div>
+  </div>
+</div>
+
+<!-- QUICK THEME PICKER MODAL -->
+<div id="themeModal" class="modal-backdrop" onclick="if(event.target===this) closeThemeModal()">
+  <div class="modal-box">
+    <div class="modal-title">
+      <span>Selector de Temas Cyberpunk (11)</span>
+      <button class="btn btn-xs danger" onclick="closeThemeModal()">X</button>
+    </div>
+    <div class="hint-txt" style="margin-top:0;margin-bottom:8px;">Toca cualquier paleta para cambiar el estilo al instante (se guarda automáticamente).</div>
+    <div id="modalThemeGrid" class="theme-grid"></div>
+    <div class="modal-actions">
+      <button class="btn btn-sm primary" onclick="closeThemeModal()">LISTO</button>
+    </div>
+  </div>
+</div>
+
+<!-- PER-GAME INDEPENDENT THERMAL_SAFE MODAL -->
+<div id="gameTsModal" class="modal-backdrop" onclick="if(event.target===this) closeGameTsModal()">
+  <div class="modal-box warn-mode">
+    <div class="modal-title">
+      <span id="gtsTitle">THERMAL_SAFE por Juego</span>
+      <span class="title-actions">
+        <button class="help-btn" onclick="openHelp('gameTs')">?</button>
+        <button class="btn btn-xs danger" onclick="closeGameTsModal()">X</button>
+      </span>
+    </div>
+    <div id="gtsPkgInfo" class="modal-kv"></div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Sensibilidad para este juego</div>
+        <div class="cfg-desc">Define cuándo se activa THERMAL_SAFE solo en este título.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="gtsSensSel" class="select-box" onchange="updateGtsSensInfo()">
+          <option value="CONSERVADOR">CONSERVADOR</option>
+          <option value="ESTANDAR">ESTANDAR</option>
+          <option value="GAMING">GAMING</option>
+        </select>
+      </div>
+    </div>
+    <div id="gtsSensInfo" class="sens-strip"></div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Tasa de refresco en T-SAFE</div>
+        <div class="cfg-desc">Hz objetivo al entrar en THERMAL_SAFE con este juego.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="gtsRrSel" class="select-box">
+          <option value="off">Sistema (No tocar)</option>
+          <option value="90">90 Hz (Suave/Frío)</option>
+          <option value="60">60 Hz (Máx. alivio)</option>
+          <option value="120">120 Hz (Fijo)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Prioridad si el juego fijó Hz</div>
+        <div class="cfg-desc">Elige si T-SAFE respeta los Hz del juego o los baja al refresco de arriba.</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="gtsOvrrSel" class="select-box">
+          <option value="0">Mantener Hz juego</option>
+          <option value="1">Bajar con T-SAFE</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="range-wrap">
+      <div class="range-head">
+        <span>UI-CPU HWUI en T-SAFE</span>
+        <span id="gtsHwuiVal" style="color:var(--amber);">52% (Ref. AOSP: 70%)</span>
+      </div>
+      <input id="gtsHwuiRange" class="range-input" type="range" min="45" max="65" step="1" value="52" oninput="document.getElementById('gtsHwuiVal').textContent=this.value+'% (Ref. AOSP: 70%)'">
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info"><div class="cfg-name">ADPF HWUI Hint Manager</div></div>
+      <div class="cfg-ctrl">
+        <select id="gtsHintSel" class="select-box">
+          <option value="1">ON (true)</option>
+          <option value="0">OFF (false)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info"><div class="cfg-name">ADPF SurfaceFlinger Hint</div></div>
+      <div class="cfg-ctrl">
+        <select id="gtsSfSel" class="select-box">
+          <option value="1">ON (true)</option>
+          <option value="0">OFF (false)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info"><div class="cfg-name">Uncap 60 Hz en T-SAFE</div></div>
+      <div class="cfg-ctrl">
+        <select id="gtsUncapSel" class="select-box">
+          <option value="0">Restaurar límite</option>
+          <option value="1">Mantener regla</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info"><div class="cfg-name">Trim ligero de caché RAM</div></div>
+      <div class="cfg-ctrl">
+        <select id="gtsTrimSel" class="select-box">
+          <option value="0">OFF</option>
+          <option value="1">ON al entrar</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-sm" onclick="closeGameTsModal()">CANCELAR</button>
+      <button id="gtsResetBtn" class="btn btn-sm primary" onclick="deleteGameTsRule()">USAR GLOBAL</button>
+      <button class="btn btn-sm amber" onclick="submitGameTsRule()">GUARDAR EN JUEGO</button>
+    </div>
+  </div>
+</div>
+
+<!-- FRIENDLY GAME NAME MODAL -->
+<div id="nameModal" class="modal-backdrop" onclick="if(event.target===this) closeNameModal()">
+  <div class="modal-box">
+    <div class="modal-title">
+      <span>Editar Nombre Visible del Juego</span>
+      <button class="btn btn-xs danger" onclick="closeNameModal()">X</button>
+    </div>
+    <div id="nmPkg" class="modal-kv"></div>
+    <input id="nmInput" class="text-input" type="text" placeholder="Nombre visible (vacío = automático)">
+    <div class="hint-txt" style="margin-top:0;">Este nombre aparece en tus notificaciones y en la lista de juegos.</div>
+    <div class="modal-actions">
+      <button class="btn btn-sm" onclick="closeNameModal()">CANCELAR</button>
+      <button class="btn btn-sm primary" onclick="submitGameName()">GUARDAR</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CTL = "sh /data/local/tmp/cyber_prime/cyber_ctl.sh";
+const PREF_POPUP_KEY = "cp_v15_auto_popups";
+const PREF_THEME_KEY = "cp_v152_theme";
+
+let installedApps = [];
+let activeGamesSet = new Set();
+let xarenaGamesSet = new Set();
+let gameRulesMap = {};
+let gameTsRulesMap = {};
+let gameLabelsMap = {};
+let gmApiSupported = false;
+let isRootEnv = false;
+let liveConfig = {};
+let tsDirtyForm = false;
+let editingNamePkg = "";
+let editingTsPkg = "";
+
+let showAutoPopups = localStorage.getItem(PREF_POPUP_KEY) !== "0";
+let currentThemeId = localStorage.getItem(PREF_THEME_KEY) || "cyber_prime";
+
+// ── 11 Cyberpunk UI Themes (Base + 10 Palettes) ────────────────
+const THEMES = [
+  {
+    id: "cyber_prime", name: "CYBER PRIME", tag: "Base · Rojo / Matrix",
+    vars: {
+      "--bg": "#050507", "--panel": "#0b0c10", "--panel-2": "#111319", "--header-top": "#10070b",
+      "--scanline": "rgba(0, 255, 102, 0.025)",
+      "--red": "#ff1744", "--red-dim": "rgba(255, 23, 68, 0.22)", "--red-glow": "0 0 10px rgba(255, 23, 68, 0.55)",
+      "--green": "#00ff66", "--green-dim": "rgba(0, 255, 102, 0.16)", "--green-glow": "0 0 10px rgba(0, 255, 102, 0.55)",
+      "--amber": "#ffb300", "--amber-dim": "rgba(255, 179, 0, 0.14)",
+      "--cyan": "#29e6ff", "--cyan-dim": "rgba(41, 230, 255, 0.08)",
+      "--text": "#e6ffe9", "--muted": "#7c8b82", "--border": "#241820", "--border-soft": "#1d2621",
+      "--btn-bg": "#101414", "--input-bg": "#060809", "--console-bg": "#030405"
+    }
+  },
+  {
+    id: "night_city", name: "NIGHT CITY 2077", tag: "Amarillo / Cian Neón",
+    vars: {
+      "--bg": "#06070c", "--panel": "#0d0e16", "--panel-2": "#141624", "--header-top": "#1a1808",
+      "--scanline": "rgba(252, 238, 10, 0.025)",
+      "--red": "#fcee0a", "--red-dim": "rgba(252, 238, 10, 0.18)", "--red-glow": "0 0 10px rgba(252, 238, 10, 0.45)",
+      "--green": "#00f0ff", "--green-dim": "rgba(0, 240, 255, 0.15)", "--green-glow": "0 0 10px rgba(0, 240, 255, 0.50)",
+      "--amber": "#ff2a6d", "--amber-dim": "rgba(255, 42, 109, 0.16)",
+      "--cyan": "#5ce1e6", "--cyan-dim": "rgba(92, 225, 230, 0.09)",
+      "--text": "#f3f7ff", "--muted": "#8c93ad", "--border": "#2a2819", "--border-soft": "#1f2a38",
+      "--btn-bg": "#121520", "--input-bg": "#080910", "--console-bg": "#04050a"
+    }
+  },
+  {
+    id: "edgerunner", name: "EDGERUNNER", tag: "Magenta / Lima Ácido",
+    vars: {
+      "--bg": "#08050d", "--panel": "#100a1a", "--panel-2": "#181026", "--header-top": "#1e0819",
+      "--scanline": "rgba(255, 42, 133, 0.028)",
+      "--red": "#ff2a85", "--red-dim": "rgba(255, 42, 133, 0.22)", "--red-glow": "0 0 10px rgba(255, 42, 133, 0.55)",
+      "--green": "#c8ff00", "--green-dim": "rgba(200, 255, 0, 0.15)", "--green-glow": "0 0 10px rgba(200, 255, 0, 0.45)",
+      "--amber": "#ffae00", "--amber-dim": "rgba(255, 174, 0, 0.16)",
+      "--cyan": "#00e5ff", "--cyan-dim": "rgba(0, 229, 255, 0.09)",
+      "--text": "#fcebff", "--muted": "#9b84ab", "--border": "#301936", "--border-soft": "#281e3b",
+      "--btn-bg": "#160e22", "--input-bg": "#0a0612", "--console-bg": "#05030a"
+    }
+  },
+  {
+    id: "netrunner", name: "NETRUNNER ICE", tag: "Cian Hielo / Plasma",
+    vars: {
+      "--bg": "#040810", "--panel": "#08101c", "--panel-2": "#0e192a", "--header-top": "#071828",
+      "--scanline": "rgba(0, 229, 255, 0.028)",
+      "--red": "#00e5ff", "--red-dim": "rgba(0, 229, 255, 0.18)", "--red-glow": "0 0 10px rgba(0, 229, 255, 0.50)",
+      "--green": "#64ffda", "--green-dim": "rgba(100, 255, 218, 0.15)", "--green-glow": "0 0 10px rgba(100, 255, 218, 0.48)",
+      "--amber": "#5b9dff", "--amber-dim": "rgba(91, 157, 255, 0.16)",
+      "--cyan": "#a6e1ff", "--cyan-dim": "rgba(166, 225, 255, 0.09)",
+      "--text": "#e4f8ff", "--muted": "#7595ad", "--border": "#15324a", "--border-soft": "#172d42",
+      "--btn-bg": "#0c1726", "--input-bg": "#050b14", "--console-bg": "#03060c"
+    }
+  },
+  {
+    id: "arasaka", name: "ARASAKA CORP", tag: "Escarlata / Oro",
+    vars: {
+      "--bg": "#070406", "--panel": "#10090c", "--panel-2": "#180f13", "--header-top": "#21070c",
+      "--scanline": "rgba(255, 30, 56, 0.026)",
+      "--red": "#ff1e38", "--red-dim": "rgba(255, 30, 56, 0.22)", "--red-glow": "0 0 10px rgba(255, 30, 56, 0.55)",
+      "--green": "#ffc857", "--green-dim": "rgba(255, 200, 87, 0.15)", "--green-glow": "0 0 10px rgba(255, 200, 87, 0.45)",
+      "--amber": "#ff6b35", "--amber-dim": "rgba(255, 107, 53, 0.16)",
+      "--cyan": "#d8e2ec", "--cyan-dim": "rgba(216, 226, 236, 0.08)",
+      "--text": "#fff1f2", "--muted": "#9c8086", "--border": "#33161d", "--border-soft": "#2c1b20",
+      "--btn-bg": "#170e12", "--input-bg": "#0a0608", "--console-bg": "#050204"
+    }
+  },
+  {
+    id: "synthwave", name: "SYNTHWAVE 84", tag: "Rosa Láser / Violeta",
+    vars: {
+      "--bg": "#0a0514", "--panel": "#120a24", "--panel-2": "#1a1033", "--header-top": "#220a2e",
+      "--scanline": "rgba(181, 107, 255, 0.03)",
+      "--red": "#ff3cac", "--red-dim": "rgba(255, 60, 172, 0.22)", "--red-glow": "0 0 10px rgba(255, 60, 172, 0.55)",
+      "--green": "#00f5d4", "--green-dim": "rgba(0, 245, 212, 0.15)", "--green-glow": "0 0 10px rgba(0, 245, 212, 0.48)",
+      "--amber": "#c77dff", "--amber-dim": "rgba(199, 125, 255, 0.16)",
+      "--cyan": "#4cc9f0", "--cyan-dim": "rgba(76, 201, 240, 0.09)",
+      "--text": "#f5ebff", "--muted": "#9a86b8", "--border": "#321c54", "--border-soft": "#2b1c47",
+      "--btn-bg": "#180f2e", "--input-bg": "#0c071a", "--console-bg": "#06030e"
+    }
+  },
+  {
+    id: "biohazard", name: "BIOHAZARD", tag: "Verde Tóxico / Ámbar",
+    vars: {
+      "--bg": "#040905", "--panel": "#09120b", "--panel-2": "#101d13", "--header-top": "#0b1e0c",
+      "--scanline": "rgba(57, 255, 20, 0.026)",
+      "--red": "#ffd000", "--red-dim": "rgba(255, 208, 0, 0.18)", "--red-glow": "0 0 10px rgba(255, 208, 0, 0.48)",
+      "--green": "#39ff14", "--green-dim": "rgba(57, 255, 20, 0.15)", "--green-glow": "0 0 10px rgba(57, 255, 20, 0.52)",
+      "--amber": "#ff9100", "--amber-dim": "rgba(255, 145, 0, 0.16)",
+      "--cyan": "#00ffa6", "--cyan-dim": "rgba(0, 255, 166, 0.09)",
+      "--text": "#ebffea", "--muted": "#7c9980", "--border": "#1d331f", "--border-soft": "#1a301e",
+      "--btn-bg": "#0d1a10", "--input-bg": "#050d07", "--console-bg": "#020603"
+    }
+  },
+  {
+    id: "phantom_gold", name: "PHANTOM GOLD", tag: "Oro Cyber / Plasma",
+    vars: {
+      "--bg": "#090805", "--panel": "#12100a", "--panel-2": "#1b170f", "--header-top": "#211907",
+      "--scanline": "rgba(255, 196, 0, 0.025)",
+      "--red": "#ff6d00", "--red-dim": "rgba(255, 109, 0, 0.20)", "--red-glow": "0 0 10px rgba(255, 109, 0, 0.50)",
+      "--green": "#ffc400", "--green-dim": "rgba(255, 196, 0, 0.15)", "--green-glow": "0 0 10px rgba(255, 196, 0, 0.48)",
+      "--amber": "#ffab40", "--amber-dim": "rgba(255, 171, 64, 0.16)",
+      "--cyan": "#40e0ff", "--cyan-dim": "rgba(64, 224, 255, 0.09)",
+      "--text": "#fff8e6", "--muted": "#9e9379", "--border": "#332914", "--border-soft": "#2d2516",
+      "--btn-bg": "#18140d", "--input-bg": "#0c0a06", "--console-bg": "#060503"
+    }
+  },
+  {
+    id: "ghost_shell", name: "GHOST SHELL", tag: "Holograma / Lavanda",
+    vars: {
+      "--bg": "#050a0c", "--panel": "#0b1317", "--panel-2": "#121d22", "--header-top": "#0c1b21",
+      "--scanline": "rgba(0, 255, 200, 0.025)",
+      "--red": "#b388ff", "--red-dim": "rgba(179, 136, 255, 0.20)", "--red-glow": "0 0 10px rgba(179, 136, 255, 0.50)",
+      "--green": "#00ffc8", "--green-dim": "rgba(0, 255, 200, 0.14)", "--green-glow": "0 0 10px rgba(0, 255, 200, 0.48)",
+      "--amber": "#ff80ab", "--amber-dim": "rgba(255, 128, 171, 0.15)",
+      "--cyan": "#5ce1ff", "--cyan-dim": "rgba(92, 225, 255, 0.09)",
+      "--text": "#e8fffb", "--muted": "#7d9ca3", "--border": "#22343d", "--border-soft": "#1b2e36",
+      "--btn-bg": "#101a1f", "--input-bg": "#060d10", "--console-bg": "#030709"
+    }
+  },
+  {
+    id: "militech", name: "MILITECH OPS", tag: "Naranja Táctico / Radar",
+    vars: {
+      "--bg": "#08090a", "--panel": "#101214", "--panel-2": "#181b1f", "--header-top": "#1f120c",
+      "--scanline": "rgba(255, 87, 34, 0.024)",
+      "--red": "#ff5722", "--red-dim": "rgba(255, 87, 34, 0.20)", "--red-glow": "0 0 10px rgba(255, 87, 34, 0.50)",
+      "--green": "#76ff03", "--green-dim": "rgba(118, 255, 3, 0.14)", "--green-glow": "0 0 10px rgba(118, 255, 3, 0.45)",
+      "--amber": "#ffca28", "--amber-dim": "rgba(255, 202, 40, 0.15)",
+      "--cyan": "#4dd0e1", "--cyan-dim": "rgba(77, 208, 225, 0.09)",
+      "--text": "#eef2f5", "--muted": "#8b969e", "--border": "#2d2522", "--border-soft": "#242a2e",
+      "--btn-bg": "#14171a", "--input-bg": "#090b0c", "--console-bg": "#050607"
+    }
+  },
+  {
+    id: "crt_hacker", name: "CRT HACKER", tag: "Fósforo Retro / Terminal",
+    vars: {
+      "--bg": "#020403", "--panel": "#060c08", "--panel-2": "#0b160f", "--header-top": "#071c0e",
+      "--scanline": "rgba(0, 255, 136, 0.04)",
+      "--red": "#00ff88", "--red-dim": "rgba(0, 255, 136, 0.18)", "--red-glow": "0 0 10px rgba(0, 255, 136, 0.52)",
+      "--green": "#7dffb3", "--green-dim": "rgba(125, 255, 179, 0.14)", "--green-glow": "0 0 10px rgba(125, 255, 179, 0.45)",
+      "--amber": "#ffaa00", "--amber-dim": "rgba(255, 170, 0, 0.15)",
+      "--cyan": "#a7ffeb", "--cyan-dim": "rgba(167, 255, 235, 0.09)",
+      "--text": "#dcffe9", "--muted": "#629175", "--border": "#143822", "--border-soft": "#163321",
+      "--btn-bg": "#08140d", "--input-bg": "#030805", "--console-bg": "#010402"
+    }
+  }
+];
+
+const SENS_DESCRIPTIONS = {
+  CONSERVADOR: "CONSERVADOR (COMP/BAT): Bat >= 41.5°C | Skin >= 46.0°C | SoC/GPU >= 95.0°C (24s) | Mali >= 5. +1°C/+2°C con Bypass/AC.",
+  ESTANDAR: "ESTANDAR (COMP/BAT): Bat >= 42.5°C | Skin >= 47.5°C | SoC/GPU >= 97.0°C (24s) | Mali >= 6. +1°C/+2°C con Bypass/AC.",
+  GAMING: "GAMING (COMP/BAT): Bat >= 43.5°C | Skin >= 49.0°C | SoC/GPU >= 99.0°C (24s) | Mali >= 8. +1°C/+2°C con Bypass/AC."
+};
+
+const DOCS = {
+  overview: {
+    title: "Cómo funciona GT 30 PRO CYBER PRIME v1.5.2-beta",
+    what: "Lee tus sensores térmicos reales (SoC, CPU, GPU, Skin, Batería, Board NTC y Mali) + FPS reales desde SurfaceFlinger, detecta tus juegos de XArena o lista manual y aplica perfiles térmicos globales o independientes por cada juego.",
+    why: "En v1.5.2-beta puedes configurar THERMAL_SAFE por separado en cada juego, cambiar entre 11 temas Cyberpunk y ver con claridad qué sensor exacto disparó THERMAL_SAFE ([Por:TempBat], [Por:Skin], [Por:SoC]).",
+    safe: "Cero debloat: no desactiva apps ni servicios de XOS. Todo cambio usa respaldos en markers y se revierte al salir o desinstalar."
+  },
+  themesDoc: {
+    title: "Temas Visuales Cyberpunk (11 estilos)",
+    what: "Cambia dinámicamente toda la paleta de colores de la WebUI (bordes, brillos neón, ASCII, consola y modales) entre el tema base CYBER PRIME y 10 estilos Cyberpunk adicionales.",
+    why: "Personaliza el aspecto del panel a tu gusto sin afectar en absoluto el rendimiento del demonio.",
+    safe: "100% visual (guardado en localStorage del WebView). Cero consumo extra de CPU o batería."
+  },
+  gameTs: {
+    title: "THERMAL_SAFE Independiente por Juego",
+    what: "Crea una regla térmica exclusiva para este título (`game_ts_rules.conf`) que sobrescribe la plantilla global de [02] T-SAFE solo cuando juegas a este título.",
+    why: "Te permite, por ejemplo, usar sensibilidad GAMING + bajar suave a 90 Hz en Blood Strike para evitar el throttling brusco de XOS a 50°C, mientras en Genshin o emuladores usas CONSERVADOR + 60 Hz.",
+    safe: "Al pulsar [USAR GLOBAL], borra la regla individual y vuelve a heredar [02] T-SAFE automáticamente. Al salir del juego siempre se restauran tus Hz."
+  },
+  telemetry: {
+    title: "Telemetría ThermalHAL AIDL 3 + FPS Reales",
+    what: "Consulta `dumpsys thermalservice`, `dumpsys battery`, `settings tran_board_temperature` y `dumpsys SurfaceFlinger --latency` para mostrar temperaturas exactas, nivel de throttling Mali y FPS reales renderizados.",
+    why: "Distingue un pico normal de arranque en el silicio (85–88°C en Dimensity 8350) del calentamiento sostenido del chasis/batería, y te dice con claridad qué sensor disparó THERMAL_SAFE.",
+    safe: "Lectura 100% pasiva y ligera en shell puro: 0 MB extra de RAM, sin servicios Java ni cambios al kernel."
+  },
+  profileCtrl: {
+    title: "Controlador de Perfil (AUTO vs MANUAL)",
+    what: "Elige si el demonio cambia entre ESPORTS -> SUSTAINED -> THERMAL_SAFE automáticamente según temperatura, o si fijas un modo manual.",
+    why: "AUTO equilibra rendimiento sostenido y temperatura; MANUAL permite probar o fijar un perfil concreto.",
+    safe: "Incluso en MANUAL, el Guardián Térmico te protege pasando a THERMAL_SAFE si Batería >= 45°C, Skin >= 51°C, SoC >= 100°C o HAL de chasis >= SEVERE."
+  },
+  modeAuto: {
+    title: "Modo AUTO-PILOT (Calibrado MT6897)",
+    what: "En escritorio mantiene BALANCED (UI-CPU 55%). En juego arranca en ESPORTS (68%); tras 24s sostenidos sobre Bat 39.5°C / Skin 43°C / SoC 89°C pasa a SUSTAINED (60%); y entra en THERMAL_SAFE según la sensibilidad del juego (o la global).",
+    why: "Evita que ESPORTS se apague a los 12 segundos por un pico breve de carga y elimina el vaivén constante en partidas largas.",
+    safe: "Con cargador Bypass o AC suma +1°C chasis/batería y +2°C SoC/GPU. Al cerrar el juego vuelve automáticamente a BALANCED y restaura tus Hz."
+  },
+  modeEsports: {
+    title: "Modo MANUAL: ESPORTS",
+    what: "Fija UI-CPU HWUI al 68% (casi el estándar de Android 70%), mantiene ADPF CPU y SurfaceFlinger activos y aplica tus reglas por juego.",
+    why: "Útil en partidas competitivas cortas o si juegas con cooler externo y no deseas transiciones a SUSTAINED.",
+    safe: "El Guardián Térmico sigue vigilando en segundo plano ante emergencias reales (Bat >= 45°C / Skin >= 51°C / SoC >= 100°C)."
+  },
+  modeBalanced: {
+    title: "Modo MANUAL: BALANCED",
+    what: "Fija UI-CPU HWUI al 55% con ADPF activo y sin forzar cambios agresivos mientras juegas o usas apps diarias.",
+    why: "Ideal si quieres estabilidad térmica tranquila en juegos ligeros.",
+    safe: "Seguro para cualquier app y reversible al instante."
+  },
+  modeThermalSafe: {
+    title: "Modo MANUAL / AUTOMÁTICO: THERMAL_SAFE",
+    what: "Aplica el perfil de alivio térmico del juego (si tiene uno propio) o la plantilla global de [02] T-SAFE.",
+    why: "Reduce calor acumulado en chasis y batería en sesiones largas antes de que el firmware de XOS recorte agresivamente la potencia del SoC/GPU.",
+    safe: "Cualquier cambio de tasa de refresco se respalda antes y regresa automáticamente a tu valor exacto (ej. 10000 Automático) al salir.",
+    warn: true
+  },
+  hudControl: {
+    title: "Modos de Notificación / HUD en Juego",
+    what: "EVENT manda 1 alerta al entrar y solo avisa si cambia de fase térmica. TOAST 60s muestra aviso silencioso flotante cada minuto. HUD 60s refresca la barra cada 60s. OFF desactiva avisos.",
+    why: "Te muestra en vivo SoC, GPU, Skin, Batería, FPS reales, Hz, UI-CPU y el motivo claro de THERMAL_SAFE ([Por:TempBat], [Por:Skin], etc.).",
+    safe: "Si usas HUD 60s sin Termux:API, toca [SILENCIAR CANAL SHELL] para que Android no emita sonido."
+  },
+  tsOverview: {
+    title: "Pre-Configurador Global de THERMAL_SAFE",
+    what: "Define la plantilla global de sensibilidad y acciones de THERMAL_SAFE para todos los juegos que no tengan su propio perfil en [03] JUEGOS.",
+    why: "Te permite establecer una base segura para todo tu catálogo y personalizar aparte solo tus juegos favoritos.",
+    safe: "Recuerda pulsar [GUARDAR CONFIG T-SAFE] tras hacer cambios (la barra ámbar te avisará si hay cambios pendientes)."
+  },
+  tsSens: {
+    title: "Sensibilidad Térmica de THERMAL_SAFE (TS_SENS)",
+    what: "Ajusta los umbrales de entrada a THERMAL_SAFE (COMP / en batería): CONSERVADOR (Bat 41.5°C / Skin 46°C / SoC 95°C), ESTANDAR (Bat 42.5°C / Skin 47.5°C / SoC 97°C) y GAMING (Bat 43.5°C / Skin 49°C / SoC 99°C). Los disparos por SoC/GPU exigen 24s sostenidos.",
+    why: "Elige si prefieres el equipo más frío en mano (CONSERVADOR), equilibrado (ESTANDAR) o más margen sostenido (GAMING). También puedes configurarlo por separado para cada juego en [03] JUEGOS.",
+    safe: "Las protecciones de emergencia de hardware (Bat >= 45°C, Skin >= 51°C, SoC >= 100°C) siguen activas en los 3 niveles."
+  },
+  tsMode: {
+    title: "Selector AUTO vs CUSTOM de THERMAL_SAFE",
+    what: "En AUTO usa los parámetros recomendados (Refresco 90 Hz, UI-CPU 52%, ADPF ON, Uncap OFF, mantener Hz del juego). En CUSTOM respeta exactamente los valores que ajustaste debajo.",
+    why: "Te permite personalizar tu propio modo térmico conservando un regreso en 1 toque a los valores seguros.",
+    safe: "Tu nivel de Sensibilidad (CONSERVADOR / ESTANDAR / GAMING) se respeta tanto en AUTO como en CUSTOM."
+  },
+  tsRr: {
+    title: "Tasa de Refresco al entrar en THERMAL_SAFE (tran_refresh_mode)",
+    what: "Al entrar en THERMAL_SAFE cambia temporalmente `settings system tran_refresh_mode` al valor elegido (90 Hz, 60 Hz o 120 Hz) — verificado en hardware mediante SurfaceFlinger.",
+    why: "Bajar de 120 Hz a 90 Hz cuando el equipo calienta reduce ~20–25% la carga térmica, ayudando a evitar que XOS recorte violentamente los FPS hasta 30–50 cuando el chasis llega a 50°C.",
+    safe: "Antes de tocar nada respalda tu valor original exacto (incluyendo 10000 Automático, peak/min_refresh_rate) y lo restaura al enfriarse, cerrar el juego, reiniciar o desinstalar.",
+    warn: true
+  },
+  tsHwui: {
+    title: "UI-CPU HWUI % en THERMAL_SAFE (debug.hwui.target_cpu_time_percent)",
+    what: "Ajusta qué porcentaje del tiempo de cuadro asigna el motor gráfico de interfaz HWUI a CPU al generar pistas ADPF hacia `sugov_ext`. Rango permitido: 45% a 65%.",
+    why: "El valor real de fábrica en Android (AOSP) es 70%. Bajarlo a 52%–55% modera los relojes pedidos por la capa UI/overlays en segundo plano mientras juegas.",
+    safe: "No toca motores puros Vulkan de los juegos y está acotado a 45%–65% para evitar interfaz lenta. Al desinstalar se limpia."
+  },
+  adpfHwui: {
+    title: "ADPF HWUI Hint Manager (debug.hwui.use_hint_manager)",
+    what: "Habilita o deshabilita las sesiones de pistas dinámicas (ADPF) entre HWUI y el Power HAL de MediaTek.",
+    why: "Es imprescindible para que Android regule UI-CPU % de forma dinámica según la carga real de cada cuadro.",
+    safe: "Mantenerlo en ON es lo recomendado en Android 16."
+  },
+  adpfSf: {
+    title: "ADPF SurfaceFlinger CPU Hint (debug.sf.enable_adpf_cpu_hint)",
+    what: "Activa `debug.sf.enable_adpf_cpu_hint`, propiedad oficial de Android para que el compositor SurfaceFlinger reporte su duración de trabajo al Power HAL.",
+    why: "Ayuda a que el sistema responda más rápido cuando hay capas superpuestas o transiciones pesadas y ahorre energía cuando está estable.",
+    safe: "Contexto SELinux `debug_prop` verificado (`rc=0`). Se revierte limpiamente al desinstalar."
+  },
+  tsUncap: {
+    title: "Comportamiento de Uncap 60 Hz dentro de THERMAL_SAFE",
+    what: "Controla `debug.graphics.game_default_frame_rate.disabled`: por defecto al calentarse en THERMAL_SAFE lo pone en `false` (restaura protección estándar a 60 Hz si un juego lo había quitado).",
+    why: "Permite elegir si priorizas enfriar el teléfono o mantener desbloqueado el límite en juegos que ya tengan esa regla activa.",
+    safe: "En 'Restaurar límite' ayuda a bajar temperatura; 'Mantener regla' solo afecta juegos donde activaste Uncap.",
+    warn: true
+  },
+  tsOvrr: {
+    title: "Prioridad frente a Hz fijados por juego",
+    what: "Si a un juego concreto le configuraste 120 Hz fijos en [03] JUEGOS, aquí decides si THERMAL_SAFE respeta esos 120 Hz ('Mantener Hz juego') o si los reduce al refresco térmico ('Bajar con T-SAFE').",
+    why: "Si elijes 'Bajar con T-SAFE' con 90 Hz, al entrar en THERMAL_SAFE el juego pasará suavemente de 120 Hz a 90 Hz para frenar el calentamiento antes del throttling brusco de XOS.",
+    safe: "Totalmente reversible; al enfriarse o salir del juego siempre regresa a tu configuración original.",
+    warn: true
+  },
+  tsTrim: {
+    title: "Trim ligero de caché RAM al entrar en THERMAL_SAFE",
+    what: "Cuando THERMAL_SAFE se activa, envía `am send-trim-memory RUNNING_LOW` una vez a apps en segundo plano pasivas (solo si MemAvailable < 4.5 GB).",
+    why: "Reduce presión de memoria sin matar procesos ni cerrar apps útiles (protege WhatsApp, Discord, Telegram, música, llamadas, grabador y tus juegos).",
+    safe: "No cierra servicios de XOS ni juegos activos; OFF por defecto."
+  },
+  gamesTab: {
+    title: "Gestor de Juegos, XArena y T-SAFE por Juego",
+    what: "Sincroniza automáticamente tus juegos de XArena (`game_space_*`), los declarados como CATEGORY_GAME en Android 16 y tu lista manual (`CYBER_PRIME_games.txt`).",
+    why: "Aquí controlas por cada título: Clase térmica, Refresco real (`tran_refresh_mode`), Uncap 60 Hz, AOT en reposo y su propio botón `[T-SAFE]` independiente.",
+    safe: "Todo cambio aplica en caliente si el juego está abierto y se restaura al cerrarlo."
+  },
+  ruleClass: {
+    title: "Clase Térmica del Juego (COMP / HEAVY / EMU)",
+    what: "COMP (shooters/MOBA) usa umbrales base; HEAVY (Genshin/Wuthering/CarX) y EMU (Winlator/GameNative) anticipan la transición ligeramente (-0.5°C Bat / -1°C Skin / -2°C SoC).",
+    why: "Los juegos pesados y emuladores saturan GPU+RAM más rápido; anticipar la curva suaviza el calor sostenido.",
+    safe: "No recorta FPS de golpe, solo ajusta la curva térmica y prepara RAM en EMU."
+  },
+  ruleRr: {
+    title: "Tasa de Refresco por Juego (tran_refresh_mode)",
+    what: "Fija temporalmente el refresco de pantalla (`60`, `90`, `120` o `144 Hz`) solo mientras este juego esté en primer plano.",
+    why: "Útil para fijar 120/144 Hz en shooters o 90 Hz estables en RPG pesados.",
+    safe: "Si fijas 120 Hz aquí y quieres que THERMAL_SAFE los reduzca a 90 Hz al calentarse, activa 'Bajar con T-SAFE' en su botón [T-SAFE] o en [02] T-SAFE.",
+    warn: true
+  },
+  ruleUncap: {
+    title: "Uncap 60 Hz por Juego (game_default_frame_rate.disabled)",
+    what: "Activa `debug.graphics.game_default_frame_rate.disabled=true` al entrar en este juego para omitir la intervención por defecto de Android a 60 Hz.",
+    why: "Puede ayudar en ciertos juegos o emuladores limitados externamente por el framework a 60 Hz.",
+    safe: "Déjalo OFF en juegos que ya van bien o están bloqueados a 30/60 FPS en su motor.",
+    warn: true
+  },
+  ruleAot: {
+    title: "Compilación ART (AOT) por Juego",
+    what: "Permite o excluye este juego del compilador automático `speed-profile` cuando el móvil duerme con pantalla apagada.",
+    why: "Evita compilar apps o emuladores que prefieres excluir; los demás aprovechan AOT si tienen bloques en `verify`.",
+    safe: "Nunca compila mientras juegas o usas el teléfono."
+  },
+  globalOpts: {
+    title: "Opciones Globales del Motor CYBER PRIME",
+    what: "Interruptores generales del demonio para controlar telemetría FPS en vivo, ADPF, AOT nocturno, memoria de emuladores y alertas visuales.",
+    why: "Permite activar o apagar cualquier subsistema al instante sin editar scripts ni reiniciar.",
+    safe: "Todos los cambios se guardan en `/data/local/tmp/cyber_prime/config.conf` y se revierten al desinstalar."
+  },
+  popupPref: {
+    title: "Ventanas Emergentes Explicativas Automáticas",
+    what: "Controla si la interfaz abre automáticamente esta ventana explicativa cada vez que cambias un ajuste o modo.",
+    why: "Ayuda a entender qué hace exactamente cada función y prevenir cambios accidentales.",
+    safe: "Aunque lo desactives, la tarjeta superior seguirá resumiendo el último cambio y siempre podrás pulsar [?]."
+  },
+  liveFps: {
+    title: "Telemetría FPS en Vivo (SurfaceFlinger --latency)",
+    what: "Cada 12s durante una partida consulta las marcas de tiempo reales de cuadros presentados en `dumpsys SurfaceFlinger --latency` de la capa activa del juego.",
+    why: "Te muestra los FPS reales en el HUD y en [01] ESTADO, y guarda el promedio y mínimo real (`fps=avg/min`) al final de cada partida.",
+    safe: "100% shell puro (0 procesos Java, 0 MB extra de RAM, solo lectura)."
+  },
+  globalUncap: {
+    title: "Uncap 60 Hz Global",
+    what: "Aplica `debug.graphics.game_default_frame_rate.disabled=true` a TODOS tus juegos activos (salvo si THERMAL_SAFE lo desactiva por temperatura).",
+    why: "Solo útil si pruebas muchos juegos/emuladores y quieres desactivar la política de 60 Hz en bloque.",
+    safe: "Se recomienda dejarlo en OFF y activarlo por título en [03] JUEGOS.",
+    warn: true
+  },
+  idleAot: {
+    title: "AOT Inteligente en Pantalla Apagada (AotWorker)",
+    what: "Cuando la pantalla lleva >= 2 min apagada (`mWakefulness != Awake`), batería >= 30% (o cargando) y fresco (<38.5°C bat / <60°C SoC), busca 1 juego activo con bloques en `verify` y ejecuta `cmd package compile -m speed-profile`.",
+    why: "Reduce micro-tirones de compilación JIT sin gastar batería en juegos ya optimizados y con cooldown de 24h.",
+    safe: "Si desbloqueas la pantalla mientras compila, el trabajador aborta la tarea de inmediato."
+  },
+  emuMem: {
+    title: "Pre-limpieza RAM Cooperativa para Emuladores (EMU)",
+    what: "Al abrir un juego clase EMU (`GameNative`, `Winlator`, `ARMSX2`, etc.), si MemAvailable < 4.5 GB, envía `RUNNING_LOW` (petición suave de liberar caché) hasta a 10 apps pasivas en segundo plano.",
+    why: "Libera caché para traducción/texturas sin matar ni reiniciar tus apps abiertas.",
+    safe: "Protege automáticamente WhatsApp, Discord, Telegram, Spotify, YouTube, música, grabador, llamadas, teclado, AxManager y tus juegos excluidos."
+  },
+  thermalGuard: {
+    title: "Guardián Térmico de Emergencia en Modo MANUAL",
+    what: "Si fijas modo MANUAL:ESPORTS y las temperaturas alcanzan nivel de emergencia real (Batería >= 45°C, Skin >= 51°C, SoC >= 100°C o HAL Chasis >= SEVERE), fuerza THERMAL_SAFE.",
+    why: "Evita que un olvido en modo manual sobrecaliente la batería o chasis.",
+    safe: "Altamente recomendado dejarlo en ON."
+  },
+  artBoostNow: {
+    title: "ART Boost Manual Ahora",
+    what: "Recorre tus juegos activos permitidos, omite los que ya están 100% en `speed-profile` y ejecuta `cmd package compile -m speed-profile` solo en los que aún tienen bloques en `verify`.",
+    why: "Optimiza código DEX pendiente sin tocar el resto del sistema.",
+    safe: "Puede tardar unos segundos según cuántos juegos pendientes existan. No compila apps del sistema."
+  }
+};
+
+const MANUAL_ITEMS = [
+  {
+    t: "1. ¿Qué hace al arrancar y por qué dice Zero-Debloat?",
+    b: "Al iniciar Android (`service.sh`) espera al boot, recupera cualquier override previo de tasa de refresco si hubo un apagón inesperado, desactiva logs y trazas de depuración (`atrace`, `skia_tracing`, `perfetto`, `egl.trace`, `looper_stats`, `enable_diskstats_logging`) y aplica `stringslog` (trazas seguras en librerías MT6897/Mali). Nunca congela, desinstala ni desactiva apps o servicios de XOS/XArena/Bypass/GT Triggers."
+  },
+  {
+    t: "2. THERMAL_SAFE Independiente por Juego (v1.5.2-beta)",
+    b: "En [02] T-SAFE defines tu plantilla Global por defecto. Además, en [03] JUEGOS cada juego activo tiene su propio botón `[T-SAFE]` donde puedes elegir sensibilidad (`CONSERVADOR/ESTANDAR/GAMING`), Hz térmicos, prioridad sobre Hz del juego, UI-CPU %, ADPF, Uncap y Trim solo para ese juego (`game_ts_rules.conf`). Si no creas regla para un juego, hereda la Global automáticamente."
+  },
+  {
+    t: "3. Máquina térmica calibrada Dimensity 8350 + Etiquetas Claras",
+    b: "Calibrada con los límites reales de tu GT 30 Pro (`SOC 85/90/100°C`, `SKIN 44/52°C`, `BAT 50°C`). En AUTO arranca en ESPORTS (68%), baja a SUSTAINED (60%) solo si el calor persiste 24s seguidos, y al entrar en THERMAL_SAFE muestra en la notificación el motivo exacto sin confusión: `[Por:TempBat]` (temperatura de batería), `[Por:Skin]` (chasis), `[Por:SoC]`, `[Por:GPU]` o `[Por:BatBaja]` (<=15%)."
+  },
+  {
+    t: "4. Telemetría real de FPS (SurfaceFlinger) e Historial enriquecido",
+    b: "Lee los timestamps reales de cuadros presentados desde `dumpsys SurfaceFlinger --latency` (shell puro, 0 MB extra de RAM) para mostrarte FPS reales en vivo. Al cerrar cada partida registra en el historial: tiempo en cada modo (`E/S/TS`), si usó perfil T-SAFE `GLOBAL` o `GAME`, motivo exacto (`trig=TempBat|Skin|...`), rango de Hz y FPS promedio/mínimo (`fps=avg/min`)."
+  },
+  {
+    t: "5. ¿Cuál es el valor real de fábrica de UI-CPU HWUI y qué hace?",
+    b: "En el código fuente oficial de Android (AOSP), el valor por defecto real de `debug.hwui.target_cpu_time_percent` es 70% (NO 52%). Los valores 68%, 60%, 55% y 52% son referencias calibradas por CYBER PRIME para regular la capa de interfaz HWUI vía ADPF (`use_hint_manager=true`). No modifica el render 3D puro Vulkan del juego: los bajones fuertes de FPS a 50°C de carcasa vienen del firmware térmico de XOS/MediaTek, y bajar a 90 Hz en T-SAFE ayuda a prevenir llegar a ese límite."
+  },
+  {
+    t: "6. Temas Cyberpunk y Desinstalación limpia",
+    b: "Incluye el tema base CYBER PRIME más 10 paletas Cyberpunk adicionales accesibles desde el botón `TEMA` en la cabecera o en [04] MANUAL. Al desinstalar (`uninstall.sh`), el módulo restaura por marcadores cada propiedad, logging y tasa de refresco exacta (incluyendo `10000` Automático) y limpia `/data/local/tmp/cyber_prime`."
+  }
+];
+
+function ts() {
+  return new Date().toTimeString().slice(0, 8);
+}
+
+function logTerm(msg, isErr) {
+  const el = document.getElementById("termLog");
+  const line = document.createElement("div");
+  if (isErr) line.className = "console-line-err";
+  line.textContent = "[" + ts() + "] " + msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function clearConsole() {
+  document.getElementById("termLog").innerHTML = "";
+  logTerm("Consola limpiada.");
+}
+
+function fmtDc(val) {
+  const n = parseInt(val || "0", 10);
+  return n > 0 ? (n / 10).toFixed(1) + "°C" : "--";
+}
+
+// ── Cyberpunk Theme Engine (11 Themes) ─────────────────────────
+function applyTheme(themeId, silent) {
+  const th = THEMES.find((t) => t.id === themeId) || THEMES[0];
+  currentThemeId = th.id;
+  const root = document.documentElement;
+  Object.keys(th.vars).forEach((k) => {
+    root.style.setProperty(k, th.vars[k]);
+  });
+  localStorage.setItem(PREF_THEME_KEY, th.id);
+  const lbl = document.getElementById("curThemeLbl");
+  if (lbl) lbl.textContent = th.name;
+  const qBtn = document.getElementById("themeQuickBtn");
+  if (qBtn) qBtn.textContent = "TEMA: " + th.name.split(" ")[0];
+  renderThemeGrids();
+  if (!silent) {
+    logTerm("> Tema aplicado: " + th.name + " (" + th.tag + ")");
+    document.getElementById("lcTitle").textContent = "[TEMA] " + th.name;
+    document.getElementById("lcBody").textContent = "Paleta activa: " + th.tag + ". Guardado automáticamente en la interfaz.";
+  }
+}
+
+function buildThemeCard(th) {
+  const btn = document.createElement("button");
+  btn.className = th.id === currentThemeId ? "theme-card active" : "theme-card";
+  btn.onclick = () => applyTheme(th.id, false);
+
+  const dots = document.createElement("div");
+  dots.className = "theme-dots";
+  const r1 = document.createElement("div");
+  r1.className = "theme-dot-row";
+  [th.vars["--red"], th.vars["--green"]].forEach((c) => {
+    const d = document.createElement("span");
+    d.className = "theme-dot";
+    d.style.background = c;
+    r1.appendChild(d);
+  });
+  const r2 = document.createElement("div");
+  r2.className = "theme-dot-row";
+  [th.vars["--amber"], th.vars["--cyan"]].forEach((c) => {
+    const d = document.createElement("span");
+    d.className = "theme-dot";
+    d.style.background = c;
+    r2.appendChild(d);
+  });
+  dots.appendChild(r1);
+  dots.appendChild(r2);
+
+  const meta = document.createElement("div");
+  meta.className = "theme-meta";
+  const nm = document.createElement("div");
+  nm.className = "theme-name";
+  nm.textContent = th.name;
+  const tg = document.createElement("div");
+  tg.className = "theme-tag";
+  tg.textContent = th.tag;
+  meta.appendChild(nm);
+  meta.appendChild(tg);
+
+  btn.appendChild(dots);
+  btn.appendChild(meta);
+  return btn;
+}
+
+function renderThemeGrids() {
+  ["inlineThemeGrid", "modalThemeGrid"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = "";
+    THEMES.forEach((th) => el.appendChild(buildThemeCard(th)));
+  });
+}
+
+function openThemeModal() {
+  renderThemeGrids();
+  document.getElementById("themeModal").classList.add("open");
+}
+
+function closeThemeModal() {
+  document.getElementById("themeModal").classList.remove("open");
+}
+
+// ── Help & Notification Modals ─────────────────────────────────
+function showDocModal(doc, valueText, isAutoFeedback) {
+  const box = document.getElementById("infoModalBox");
+  box.className = doc.warn ? "modal-box warn-mode" : "modal-box";
+  document.getElementById("mTitle").textContent = doc.title;
+  const valEl = document.getElementById("mValue");
+  if (valueText) {
+    valEl.style.display = "block";
+    valEl.textContent = valueText;
+  } else {
+    valEl.style.display = "none";
+  }
+  document.getElementById("mWhat").textContent = doc.what;
+  document.getElementById("mWhy").textContent = doc.why;
+  document.getElementById("mSafe").textContent = doc.safe;
+  document.getElementById("mMuteBtn").style.display = isAutoFeedback ? "inline-block" : "none";
+  document.getElementById("infoModal").classList.add("open");
+}
+
+function closeInfoModal() {
+  document.getElementById("infoModal").classList.remove("open");
+}
+
+function openHelp(key) {
+  const doc = DOCS[key] || DOCS.overview;
+  showDocModal(doc, "", false);
+}
+
+function notifyChange(docKey, valueText) {
+  const doc = DOCS[docKey] || DOCS.overview;
+  document.getElementById("lcTitle").textContent = "[APLICADO] " + doc.title;
+  document.getElementById("lcBody").textContent = (valueText ? valueText + " — " : "") + doc.what;
+  if (showAutoPopups) {
+    showDocModal(doc, valueText, true);
+  }
+}
+
+function updatePopupToggleBtn() {
+  const btn = document.getElementById("btnPopupToggle");
+  if (!btn) return;
+  btn.textContent = showAutoPopups ? "ON" : "OFF";
+  btn.className = showAutoPopups ? "btn btn-sm primary" : "btn btn-sm";
+}
+
+function togglePopupPref() {
+  showAutoPopups = !showAutoPopups;
+  localStorage.setItem(PREF_POPUP_KEY, showAutoPopups ? "1" : "0");
+  updatePopupToggleBtn();
+  const stateTxt = showAutoPopups ? "Popups automáticos: ACTIVADOS" : "Popups automáticos: DESACTIVADOS (puedes usar [?])";
+  document.getElementById("lcTitle").textContent = "[PREF UI] " + stateTxt;
+  document.getElementById("lcBody").textContent = DOCS.popupPref.what;
+  if (showAutoPopups) showDocModal(DOCS.popupPref, stateTxt, false);
+}
+
+function muteAutoPopups() {
+  showAutoPopups = false;
+  localStorage.setItem(PREF_POPUP_KEY, "0");
+  updatePopupToggleBtn();
+  closeInfoModal();
+  logTerm("Popups automáticos desactivados (botones [?] siguen activos).");
+}
+
+// ── Shell Bridge ───────────────────────────────────────────────
+function parseBridgeResult(raw) {
+  if (typeof raw === "string") {
+    try {
+      const p = JSON.parse(raw);
+      return {
+        code: p.code !== undefined ? Number(p.code) : (p.errno !== undefined ? Number(p.errno) : 0),
+        stdout: p.stdout || "",
+        stderr: p.stderr || ""
+      };
+    } catch (_) {
+      return { code: 0, stdout: raw, stderr: "" };
+    }
+  }
+  if (raw && typeof raw === "object") {
+    return {
+      code: raw.code !== undefined ? Number(raw.code) : (raw.errno !== undefined ? Number(raw.errno) : 0),
+      stdout: raw.stdout || "",
+      stderr: raw.stderr || ""
+    };
+  }
+  return { code: 0, stdout: String(raw || ""), stderr: "" };
+}
+
+function execShell(cmd) {
+  return new Promise((resolve) => {
+    const hasKsu = (typeof ksu !== "undefined" && ksu && typeof ksu.exec === "function");
+    const hasAx = (typeof Axeron !== "undefined" && Axeron && typeof Axeron.exec === "function");
+
+    if (!hasKsu && !hasAx) {
+      document.getElementById("bridgeTag").textContent = "NO BRIDGE";
+      resolve({ code: -1, stdout: "", stderr: "ksu/Axeron JS bridge not injected." });
+      return;
+    }
+
+    const bridge = hasKsu ? ksu : Axeron;
+    document.getElementById("bridgeTag").textContent = "BRIDGE:" + (hasKsu ? "ksu" : "Axeron");
+
+    const cbName = "__cp_cb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
+    let settled = false;
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      try { delete window[cbName]; } catch (_) {}
+      resolve(res);
+    };
+
+    window[cbName] = (errno, stdout, stderr) => {
+      finish({ code: Number(errno) || 0, stdout: stdout || "", stderr: stderr || "" });
+    };
+
+    try {
+      const ret = bridge.exec(cmd, "{}", cbName);
+      if (typeof ret === "string" || (ret && typeof ret === "object" && typeof ret.then !== "function")) {
+        finish(parseBridgeResult(ret));
+      } else if (ret && typeof ret.then === "function") {
+        ret.then((r) => finish(parseBridgeResult(r)))
+           .catch((e) => finish({ code: -1, stdout: "", stderr: String(e) }));
+      } else {
+        setTimeout(() => {
+          if (!settled) {
+            try {
+              const r1 = bridge.exec(cmd);
+              if (r1 !== undefined) {
+                finish(parseBridgeResult(r1));
+                return;
+              }
+            } catch (_) {}
+            finish({ code: -1, stdout: "", stderr: "Bridge callback timeout" });
+          }
+        }, 4000);
+      }
+    } catch (_) {
+      try {
+        const r1 = bridge.exec(cmd);
+        if (r1 && typeof r1.then === "function") {
+          r1.then((r) => finish(parseBridgeResult(r)))
+            .catch((e) => finish({ code: -1, stdout: "", stderr: String(e) }));
+        } else {
+          finish(parseBridgeResult(r1));
+        }
+      } catch (e2) {
+        finish({ code: -1, stdout: "", stderr: String(e2) });
+      }
+    }
+  });
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll(".section").forEach((s) => s.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+  document.getElementById("tab-" + id).classList.add("active");
+  btn.classList.add("active");
+  if (id === "games" && installedApps.length === 0) loadApps();
+  if (id === "tools") loadSessionLog();
+}
+
+function updateHudHint(hud, hasTermux) {
+  const el = document.getElementById("hudHint");
+  if (hasTermux) {
+    el.textContent = "Termux:API detectado -> Notificación permanente 100% silenciosa activa.";
+    return;
+  }
+  const hints = {
+    EVENT: "EVENT: 1 alerta al entrar + solo si cambia modo térmico (cero sonido cada 60s).",
+    TOAST_60S: "TOAST 60s: 1 notificación fija + pulso Toast 100% mudo cada 60s.",
+    HUD_60S: "HUD 60s: Refresca la notificación cada 60s (usa el botón de arriba para silenciar shell_cmd).",
+    OFF: "OFF: Notificaciones en juego desactivadas por completo."
+  };
+  el.textContent = hints[hud] || hints.EVENT;
+}
+
+function updateGmBanner() {
+  const banner = document.getElementById("gmBanner");
+  if (!gmApiSupported) {
+    banner.style.display = "block";
+    banner.textContent =
+      "[i] GameManager/game_overlay está bloqueado por XOS 16.3.0 sin Root. Aquí controlas solo ajustes reales: Clase Térmica, Tasa de Refresco (tran_refresh_mode), Uncap 60 Hz, AOT y botón [T-SAFE] independiente por juego.";
+  } else {
+    banner.style.display = "none";
+  }
+}
+
+function renderManualAccordion() {
+  const box = document.getElementById("manualAccordion");
+  box.innerHTML = "";
+  MANUAL_ITEMS.forEach((item, idx) => {
+    const wrap = document.createElement("div");
+    wrap.className = idx === 0 ? "manual-item open" : "manual-item";
+    const hdr = document.createElement("button");
+    hdr.className = "manual-hdr";
+    hdr.textContent = item.t;
+    hdr.onclick = () => wrap.classList.toggle("open");
+    const body = document.createElement("div");
+    body.className = "manual-body";
+    body.textContent = item.b;
+    wrap.appendChild(hdr);
+    wrap.appendChild(body);
+    box.appendChild(wrap);
+  });
+}
+
+// ── Global THERMAL_SAFE Form (with clear dirty-save indicator) ─
+function updateTsSensInfo(sens) {
+  const el = document.getElementById("tsSensInfo");
+  if (el) el.textContent = SENS_DESCRIPTIONS[sens] || SENS_DESCRIPTIONS.ESTANDAR;
+}
+
+function setTsDirtyUI(dirty) {
+  tsDirtyForm = dirty;
+  const mode = document.getElementById("tsModeSel").value;
+  const sens = document.getElementById("tsSensSel").value;
+  document.getElementById("tsBadge").textContent = mode + "·" + sens.slice(0, 4) + (dirty ? "*" : "");
+  document.getElementById("tsDirtyBanner").style.display = dirty ? "block" : "none";
+  document.getElementById("btnSaveTs").className = dirty ? "btn amber-pulse" : "btn amber";
+}
+
+function syncTsFormFromKv(kv) {
+  if (tsDirtyForm) return;
+  const tsMode = kv.TS_MODE || kv.ts_mode || "AUTO";
+  const tsSens = kv.TS_SENS || kv.ts_sens || "ESTANDAR";
+  const tsRr = kv.TS_RR || kv.ts_rr || "90";
+  const tsHwui = kv.TS_HWUI || kv.ts_hwui || "52";
+  const tsHint = kv.TS_HINT || kv.ts_hint || "1";
+  const tsSf = kv.TS_SF_ADPF || kv.ts_sf_adpf || "1";
+  const tsKeepU = kv.TS_KEEP_UNCAP || kv.ts_keep_uncap || "0";
+  const tsOvrr = kv.TS_OVERRIDE_RR || kv.ts_override_rr || "0";
+  const tsTrim = kv.TS_TRIM || kv.ts_trim || "0";
+
+  document.getElementById("tsModeSel").value = tsMode;
+  document.getElementById("tsSensSel").value = tsSens;
+  document.getElementById("tsRrSel").value = tsRr;
+  document.getElementById("tsHwuiRange").value = tsHwui;
+  document.getElementById("tsHwuiVal").textContent = tsHwui + "% (Ref. AOSP: 70%)";
+  document.getElementById("tsHintSel").value = tsHint;
+  document.getElementById("tsSfSel").value = tsSf;
+  document.getElementById("tsUncapSel").value = tsKeepU;
+  document.getElementById("tsOvrrSel").value = tsOvrr;
+  document.getElementById("tsTrimSel").value = tsTrim;
+  updateTsSensInfo(tsSens);
+  setTsDirtyUI(false);
+}
+
+function onTsSensChange() {
+  const sens = document.getElementById("tsSensSel").value;
+  updateTsSensInfo(sens);
+  setTsDirtyUI(true);
+}
+
+function onTsModeChange() {
+  const mode = document.getElementById("tsModeSel").value;
+  if (mode === "AUTO") {
+    document.getElementById("tsRrSel").value = "90";
+    document.getElementById("tsHwuiRange").value = "52";
+    document.getElementById("tsHwuiVal").textContent = "52% (Ref. AOSP: 70%)";
+    document.getElementById("tsHintSel").value = "1";
+    document.getElementById("tsSfSel").value = "1";
+    document.getElementById("tsUncapSel").value = "0";
+    document.getElementById("tsOvrrSel").value = "0";
+    document.getElementById("tsTrimSel").value = "0";
+  }
+  setTsDirtyUI(true);
+}
+
+function markTsCustom() {
+  document.getElementById("tsModeSel").value = "CUSTOM";
+  setTsDirtyUI(true);
+}
+
+function onTsHwuiSlide(val) {
+  document.getElementById("tsHwuiVal").textContent = val + "% (Ref. AOSP: 70%)";
+  markTsCustom();
+}
+
+async function saveThermalSafeConfig() {
+  const mode = document.getElementById("tsModeSel").value;
+  const sens = document.getElementById("tsSensSel").value;
+  const rr = document.getElementById("tsRrSel").value;
+  const hwui = document.getElementById("tsHwuiRange").value;
+  const hint = document.getElementById("tsHintSel").value;
+  const sf = document.getElementById("tsSfSel").value;
+  const uncap = document.getElementById("tsUncapSel").value;
+  const ovrr = document.getElementById("tsOvrrSel").value;
+  const trim = document.getElementById("tsTrimSel").value;
+
+  const cmd = [CTL, "set_ts", mode, rr, hwui, hint, sf, uncap, ovrr, trim, sens].join(" ");
+  logTerm("> Guardando pre-config THERMAL_SAFE Global...");
+  const res = await execShell(cmd);
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("ERROR guardando THERMAL_SAFE: " + (res.stderr || "error"), true);
+    return;
+  }
+  setTsDirtyUI(false);
+  const out = res.stdout.trim() || "OK";
+  logTerm(out);
+  await refreshStatus();
+  notifyChange(
+    "tsOverview",
+    "T-SAFE Global guardado: " + mode + " | Sens:" + sens + " | Hz:" + (rr === "off" ? "Sistema" : rr + "Hz") + " | UI-CPU:" + hwui + "% | OvrrHz:" + (ovrr === "1" ? "Bajar" : "Respetar juego")
+  );
+}
+
+async function resetThermalSafeDefaults() {
+  logTerm("> Restaurando THERMAL_SAFE Global a AUTO + ESTANDAR...");
+  const res = await execShell(CTL + " set_ts AUTO 90 52 1 1 0 0 0 ESTANDAR");
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("ERROR restaurando THERMAL_SAFE: " + (res.stderr || "error"), true);
+    return;
+  }
+  setTsDirtyUI(false);
+  logTerm(res.stdout.trim() || "OK");
+  await refreshStatus();
+  notifyChange("tsMode", "THERMAL_SAFE Global restaurado a AUTO + ESTANDAR (90 Hz | UI-CPU 52% | ADPF ON)");
+}
+
+// ── Per-Game Independent THERMAL_SAFE Modal Logic ──────────────
+function updateGtsSensInfo() {
+  const s = document.getElementById("gtsSensSel").value;
+  document.getElementById("gtsSensInfo").textContent = SENS_DESCRIPTIONS[s] || SENS_DESCRIPTIONS.ESTANDAR;
+}
+
+function openGameTsModal(pkg, friendly) {
+  editingTsPkg = pkg;
+  const cur = gameTsRulesMap[pkg];
+  const isCustom = !!cur;
+
+  document.getElementById("gtsTitle").textContent = "T-SAFE: " + (friendly || pkg);
+  document.getElementById("gtsPkgInfo").textContent =
+    pkg + " — " + (isCustom ? "Perfil PROPIO activo" : "Actualmente hereda Global (puedes personalizar abajo)");
+
+  const isGlobalAuto = (liveConfig.TS_MODE || liveConfig.ts_mode || "AUTO") === "AUTO";
+  const defSens = cur ? cur.sens : (liveConfig.TS_SENS || liveConfig.ts_sens || "ESTANDAR");
+  const defRr = cur ? cur.rr : (isGlobalAuto ? "90" : (liveConfig.TS_RR || liveConfig.ts_rr || "90"));
+  const defHwui = cur ? cur.hwui : (isGlobalAuto ? "52" : (liveConfig.TS_HWUI || liveConfig.ts_hwui || "52"));
+  const defHint = cur ? cur.hint : (isGlobalAuto ? "1" : (liveConfig.TS_HINT || liveConfig.ts_hint || "1"));
+  const defSf = cur ? cur.sf : (isGlobalAuto ? "1" : (liveConfig.TS_SF_ADPF || liveConfig.ts_sf_adpf || "1"));
+  const defUncap = cur ? cur.uncap : (isGlobalAuto ? "0" : (liveConfig.TS_KEEP_UNCAP || liveConfig.ts_keep_uncap || "0"));
+  const defOvrr = cur ? cur.ovrr : (isGlobalAuto ? "0" : (liveConfig.TS_OVERRIDE_RR || liveConfig.ts_override_rr || "0"));
+  const defTrim = cur ? cur.trim : (isGlobalAuto ? "0" : (liveConfig.TS_TRIM || liveConfig.ts_trim || "0"));
+
+  document.getElementById("gtsSensSel").value = defSens;
+  document.getElementById("gtsRrSel").value = defRr;
+  document.getElementById("gtsHwuiRange").value = defHwui;
+  document.getElementById("gtsHwuiVal").textContent = defHwui + "% (Ref. AOSP: 70%)";
+  document.getElementById("gtsHintSel").value = defHint;
+  document.getElementById("gtsSfSel").value = defSf;
+  document.getElementById("gtsUncapSel").value = defUncap;
+  document.getElementById("gtsOvrrSel").value = defOvrr;
+  document.getElementById("gtsTrimSel").value = defTrim;
+  document.getElementById("gtsResetBtn").style.display = isCustom ? "inline-block" : "none";
+  updateGtsSensInfo();
+  document.getElementById("gameTsModal").classList.add("open");
+}
+
+function closeGameTsModal() {
+  document.getElementById("gameTsModal").classList.remove("open");
+}
+
+async function submitGameTsRule() {
+  const pkg = editingTsPkg;
+  if (!pkg) return;
+  const sens = document.getElementById("gtsSensSel").value;
+  const rr = document.getElementById("gtsRrSel").value;
+  const hwui = document.getElementById("gtsHwuiRange").value;
+  const hint = document.getElementById("gtsHintSel").value;
+  const sf = document.getElementById("gtsSfSel").value;
+  const uncap = document.getElementById("gtsUncapSel").value;
+  const ovrr = document.getElementById("gtsOvrrSel").value;
+  const trim = document.getElementById("gtsTrimSel").value;
+
+  closeGameTsModal();
+  const cmd = [CTL, "set_game_ts", pkg, sens, rr, hwui, hint, sf, uncap, ovrr, trim].join(" ");
+  logTerm("> Guardando T-SAFE propio para " + pkg + "...");
+  const res = await execShell(cmd);
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("ERROR guardando T-SAFE del juego: " + (res.stderr || "error"), true);
+    return;
+  }
+  gameTsRulesMap[pkg] = { sens, rr, hwui, hint, sf, uncap, ovrr, trim };
+  renderApps();
+  logTerm(res.stdout.trim() || "OK");
+  await refreshStatus();
+  notifyChange(
+    "gameTs",
+    (gameLabelsMap[pkg] || pkg) + " -> Sens:" + sens + " | Hz:" + (rr === "off" ? "Sistema" : rr + "Hz") + " | OvrrHz:" + (ovrr === "1" ? "Bajar" : "Respetar") + " | UI-CPU:" + hwui + "%"
+  );
+}
+
+async function deleteGameTsRule() {
+  const pkg = editingTsPkg;
+  if (!pkg) return;
+  closeGameTsModal();
+  logTerm("> Volviendo " + pkg + " a T-SAFE Global...");
+  const res = await execShell(CTL + " del_game_ts " + pkg);
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("ERROR borrando T-SAFE del juego: " + (res.stderr || "error"), true);
+    return;
+  }
+  delete gameTsRulesMap[pkg];
+  renderApps();
+  logTerm(res.stdout.trim() || "OK");
+  await refreshStatus();
+  notifyChange("gameTs", (gameLabelsMap[pkg] || pkg) + " ahora hereda la configuración T-SAFE Global.");
+}
+
+function setOptBtn(id, val, onLabel, offLabel) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const isOn = (val === "1");
+  el.textContent = isOn ? (onLabel || "ON") : (offLabel || "OFF");
+  el.className = isOn ? "btn btn-sm primary" : "btn btn-sm";
+}
+
+async function refreshStatus() {
+  const res = await execShell(CTL + " status");
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("Status error: " + (res.stderr || "no output"), true);
+    return;
+  }
+  const kv = {};
+  res.stdout.split("\n").forEach((line) => {
+    const idx = line.indexOf("=");
+    if (idx > 0) kv[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  });
+  liveConfig = kv;
+
+  const badge = document.getElementById("daemonBadge");
+  if (kv.alive === "1") {
+    badge.className = "badge badge-on";
+    badge.textContent = "● ONLINE";
+  } else {
+    badge.className = "badge badge-off";
+    badge.textContent = "● OFFLINE";
+  }
+
+  isRootEnv = (kv.live_is_root === "1" || kv.is_root === "1");
+  document.getElementById("rootNotice").textContent = isRootEnv
+    ? "Entorno ROOT (uid=0): TaskPriority (cgroups) y modo completo activos."
+    : "Entorno AxManager Non-Root (uid=2000): motor calibrado MT6897 con T-SAFE por juego y FPS reales.";
+
+  const prevGm = gmApiSupported;
+  gmApiSupported = (kv.live_gm_api === "1" || kv.gm_api === "1");
+  updateGmBanner();
+  if (prevGm !== gmApiSupported && installedApps.length > 0) renderApps();
+
+  const ctrl = kv.CONTROL_MODE || kv.control_mode || "AUTO";
+  const prof = kv.PROFILE_MODE || kv.profile_mode || "BALANCED";
+  const act = kv.active_mode || prof;
+  const hud = kv.HUD_MODE || kv.hud_mode || "EVENT";
+  const effSens = kv.live_ts_sens || kv.eff_ts_sens || kv.TS_SENS || kv.ts_sens || "ESTANDAR";
+  const effSrc = kv.live_ts_src || kv.eff_ts_src || "GLOBAL";
+  const lastTrigLbl = kv.last_trigger_label || "NONE";
+
+  const batDc = parseInt(kv.live_temp_dc || kv.temp_dc || "0", 10);
+  const brdDc = parseInt(kv.live_board_dc || kv.board_dc || "0", 10);
+  const socDc = parseInt(kv.live_soc_dc || kv.soc_dc || "0", 10);
+  const cpuDc = parseInt(kv.live_cpu_dc || kv.cpu_dc || "0", 10);
+  const gpuDc = parseInt(kv.live_gpu_dc || kv.gpu_dc || "0", 10);
+  const skinDc = parseInt(kv.live_skin_dc || kv.skin_dc || "0", 10);
+  const maliThr = parseInt(kv.live_mali_thr || kv.mali_throttle || "0", 10);
+  const maliMax = parseInt(kv.live_mali_max || kv.mali_throttle_max || "64", 10);
+
+  const tStat = parseInt(kv.live_tstat || kv.thermal_status || "0", 10);
+  const hTag = kv.live_htag || kv.thermal_tag || kv.live_tlbl || kv.thermal_label || "NONE";
+  const pwr = kv.live_pwr || kv.pwr_mode || "BAT";
+  const bat = kv.live_bat || kv.bat_level || "--";
+  const hwui = kv.hwui_pct || "55";
+  const fpsNow = parseInt(kv.live_fps_now || "0", 10);
+  const fpsSnap = parseInt(kv.live_fps || "0", 10);
+  const liveFps = fpsNow > 0 ? fpsNow : fpsSnap;
+  const gCnt = kv.games_active || "0";
+  const xCnt = parseInt(kv.games_xarena || "0", 10);
+  const aCls = kv.active_class && kv.active_class !== "NONE" ? " [" + kv.active_class + "]" : "";
+  const gLbl = (kv.active_game_label && kv.active_game_label !== "none") ? kv.active_game_label : kv.active_game;
+  const tsSrcTag = (kv.active_game && kv.active_game !== "none" && effSrc === "GAME") ? " · TS:Juego" : "";
+  const capTxt = (gmApiSupported && kv.active_cap && kv.active_cap !== "none") ? " | " + kv.active_cap : "";
+  const gNow = kv.active_game && kv.active_game !== "none" ? gLbl + aCls + tsSrcTag + capTxt : "none (IDLE)";
+
+  const sfHz = kv.live_sf_hz && kv.live_sf_hz !== "0" ? kv.live_sf_hz + "Hz" : "--";
+  const rrSys = kv.live_rr_sys || kv.rr_sys_mode || "10000";
+  const rrLabel = (rrSys === "10000") ? "Auto(10000)" : rrSys + "Hz";
+  const rrTxt = (kv.live_rr_ovr === "1" && kv.eff_rr && kv.eff_rr !== "off")
+    ? kv.eff_rr + "Hz(Ovr)"
+    : sfHz + " [" + rrLabel + "]";
+
+  const trigSuffix = (act === "THERMAL_SAFE" && lastTrigLbl && lastTrigLbl !== "NONE") ? " [Por:" + lastTrigLbl + "]" : "";
+  document.getElementById("stMode").textContent = act + trigSuffix + " [" + ctrl + "] | " + rrTxt;
+  document.getElementById("vBat").textContent = fmtDc(batDc) + " " + pwr + " " + bat + "%";
+  document.getElementById("rowBat").className = batDc >= 425 ? "stat-line warn" : "stat-line";
+  document.getElementById("vBrd").textContent = fmtDc(brdDc);
+
+  document.getElementById("vSoc").textContent = fmtDc(socDc);
+  document.getElementById("rowSoc").className = socDc >= 950 ? "stat-line warn" : "stat-line";
+  document.getElementById("vCpu").textContent = fmtDc(cpuDc);
+  document.getElementById("rowCpu").className = cpuDc >= 950 ? "stat-line warn" : "stat-line";
+
+  document.getElementById("vGpu").textContent = fmtDc(gpuDc);
+  document.getElementById("rowGpu").className = gpuDc >= 950 ? "stat-line warn" : "stat-line";
+  document.getElementById("vSkin").textContent = fmtDc(skinDc);
+  document.getElementById("rowSkin").className = skinDc >= 475 ? "stat-line warn" : "stat-line";
+
+  document.getElementById("vTlbl").textContent = hTag;
+  document.getElementById("rowHal").className = tStat > 0 ? "stat-line warn" : "stat-line";
+  document.getElementById("vMali").textContent = maliThr + "/" + maliMax;
+  document.getElementById("rowMali").className = maliThr > 0 ? "stat-line warn" : "stat-line";
+
+  const sfState = (kv.sf_adpf === "false") ? "OFF" : "ON";
+  const fpsPart = liveFps > 0 ? " | " + liveFps + " FPS" : "";
+  document.getElementById("stHwui").textContent = hwui + "%" + fpsPart + " | SF:" + sfState + " | " + gCnt + "J" + (xCnt > 0 ? "(" + xCnt + "XA)" : "");
+  document.getElementById("stGame").textContent = gNow;
+  document.getElementById("ctrlHint").textContent = ctrl === "AUTO" ? "AUTO (" + effSens + (effSrc === "GAME" ? "·Juego" : "") + ")" : "LOCK:" + prof;
+  document.getElementById("hudLabel").textContent = hud;
+  updateHudHint(hud, kv.termux_api === "1");
+
+  ["btnAuto", "btnEsports", "btnBalanced", "btnThermal"].forEach((id) => {
+    document.getElementById(id).classList.remove("selected");
+  });
+  if (ctrl === "AUTO") document.getElementById("btnAuto").classList.add("selected");
+  else if (prof === "ESPORTS") document.getElementById("btnEsports").classList.add("selected");
+  else if (prof === "THERMAL_SAFE") document.getElementById("btnThermal").classList.add("selected");
+  else document.getElementById("btnBalanced").classList.add("selected");
+
+  ["hEVENT", "hTOAST_60S", "hHUD_60S", "hOFF"].forEach((id) => {
+    document.getElementById(id).classList.remove("selected");
+  });
+  const hBtn = document.getElementById("h" + hud);
+  if (hBtn) hBtn.classList.add("selected");
+
+  syncTsFormFromKv(kv);
+  setOptBtn("optLiveFps", kv.ENABLE_LIVE_FPS || kv.enable_live_fps || "1");
+  setOptBtn("optSfAdpf", kv.ENABLE_SF_ADPF_HINT || kv.enable_sf_adpf || "1");
+  setOptBtn("optKeepAdpf", kv.KEEP_ADPF_ENABLED || kv.keep_adpf || "1");
+  setOptBtn("optUncap", kv.GLOBAL_UNCAP_60HZ || kv.global_uncap || "0");
+  setOptBtn("optIdleAot", kv.ENABLE_IDLE_AOT || kv.enable_idle_aot || "1");
+  setOptBtn("optEmuMem", kv.ENABLE_EMU_MEM_PREP || kv.enable_emu_mem || "1");
+  setOptBtn("optTGuard", kv.ENABLE_THERMAL_GUARD || kv.enable_thermal_guard || "1");
+  document.getElementById("aotStateTxt").textContent = "Estado AOT en reposo: " + (kv.aot_status || "READY");
+}
+
+async function setControl(ctrl, prof) {
+  logTerm("> Aplicando " + ctrl + " (" + prof + ")...");
+  const res = await execShell(CTL + " set " + ctrl + " " + prof);
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("ERROR: " + (res.stderr || "no se pudo cambiar el modo"), true);
+    return;
+  }
+  const out = res.stdout.trim() || "OK";
+  logTerm(out);
+  await refreshStatus();
+  const docMap = {
+    "AUTO": "modeAuto",
+    "ESPORTS": "modeEsports",
+    "BALANCED": "modeBalanced",
+    "THERMAL_SAFE": "modeThermalSafe"
+  };
+  const key = ctrl === "AUTO" ? "modeAuto" : (docMap[prof] || "profileCtrl");
+  notifyChange(key, out);
+}
+
+async function setHudMode(mode) {
+  logTerm("> Cambiando HUD -> " + mode);
+  const res = await execShell(CTL + " hud " + mode);
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("ERROR: " + (res.stderr || "error en HUD"), true);
+    return;
+  }
+  const out = res.stdout.trim() || "OK";
+  logTerm(out);
+  await refreshStatus();
+  notifyChange("hudControl", "Modo de notificación actualizado: " + mode);
+}
+
+async function toggleOpt(optKey, docKey) {
+  const curMap = {
+    ENABLE_LIVE_FPS: liveConfig.ENABLE_LIVE_FPS || liveConfig.enable_live_fps || "1",
+    ENABLE_SF_ADPF_HINT: liveConfig.ENABLE_SF_ADPF_HINT || liveConfig.enable_sf_adpf || "1",
+    KEEP_ADPF_ENABLED: liveConfig.KEEP_ADPF_ENABLED || liveConfig.keep_adpf || "1",
+    GLOBAL_UNCAP_60HZ: liveConfig.GLOBAL_UNCAP_60HZ || liveConfig.global_uncap || "0",
+    ENABLE_IDLE_AOT: liveConfig.ENABLE_IDLE_AOT || liveConfig.enable_idle_aot || "1",
+    ENABLE_EMU_MEM_PREP: liveConfig.ENABLE_EMU_MEM_PREP || liveConfig.enable_emu_mem || "1",
+    ENABLE_THERMAL_GUARD: liveConfig.ENABLE_THERMAL_GUARD || liveConfig.enable_thermal_guard || "1"
+  };
+  const nextVal = (curMap[optKey] === "1") ? "0" : "1";
+  logTerm("> Cambiando " + optKey + " -> " + nextVal);
+  const res = await execShell(CTL + " set_opt " + optKey + " " + nextVal);
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("ERROR: " + (res.stderr || "falló el ajuste"), true);
+    return;
+  }
+  const out = res.stdout.trim() || "OK";
+  logTerm(out);
+  await refreshStatus();
+  notifyChange(docKey, optKey + " = " + (nextVal === "1" ? "ACTIVADO (1)" : "DESACTIVADO (0)"));
+}
+
+async function openSilenceChannel() {
+  logTerm("> Abriendo ajustes de notificación shell_cmd...");
+  const res = await execShell(CTL + " silence_ui");
+  logTerm(res.stdout.trim() || res.stderr || "Done.");
+}
+
+async function loadApps() {
+  logTerm("> Cargando apps instaladas, lista XArena y reglas por juego...");
+  const res = await execShell(CTL + " apps");
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("Error cargando apps: " + res.stderr, true);
+    return;
+  }
+  let sec = "";
+  const u = [], a = new Set(), x = new Set(), r = {}, tsr = {}, lb = {};
+  res.stdout.split("\n").forEach((l) => {
+    const s = l.trim();
+    if (!s || s.startsWith("#")) return;
+    if (s === "===USER===") { sec = "u"; return; }
+    if (s === "===ACTIVE===") { sec = "a"; return; }
+    if (s === "===XARENA===") { sec = "x"; return; }
+    if (s === "===RULES===") { sec = "r"; return; }
+    if (s === "===TSRULES===") { sec = "ts"; return; }
+    if (s === "===LABELS===") { sec = "l"; return; }
+    if (sec === "u") u.push(s);
+    else if (sec === "a") a.add(s);
+    else if (sec === "x") x.add(s);
+    else if (sec === "r") {
+      const p = s.split("|");
+      if (p.length >= 4) {
+        r[p[0]] = {
+          cls: p[1] || "AUTO",
+          fps: p[2] || "off",
+          down: p[3] || "off",
+          rr: p[4] || "off",
+          uncap: p[5] || "0",
+          aot: p[6] || "1"
+        };
+      }
+    } else if (sec === "ts") {
+      const p = s.split("|");
+      if (p.length >= 9) {
+        tsr[p[0]] = {
+          sens: p[1] || "ESTANDAR",
+          rr: p[2] || "90",
+          hwui: p[3] || "52",
+          hint: p[4] || "1",
+          sf: p[5] || "1",
+          uncap: p[6] || "0",
+          ovrr: p[7] || "0",
+          trim: p[8] || "0"
+        };
+      }
+    } else if (sec === "l") {
+      const eq = s.indexOf("=");
+      if (eq > 0) lb[s.slice(0, eq)] = s.slice(eq + 1);
+    }
+  });
+  const merged = new Set(u);
+  a.forEach((p) => merged.add(p));
+  installedApps = Array.from(merged).sort();
+  activeGamesSet = a;
+  xarenaGamesSet = x;
+  gameRulesMap = r;
+  gameTsRulesMap = tsr;
+  gameLabelsMap = lb;
+  updateGmBanner();
+  renderApps();
+  logTerm("Cargadas " + installedApps.length + " apps (" + a.size + " juegos, " + Object.keys(tsr).length + " T-SAFE propios).");
+}
+
+function makeSelect(options, current, onChange) {
+  const sel = document.createElement("select");
+  sel.className = "select-box";
+  options.forEach(([val, lbl]) => {
+    const opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = lbl;
+    if (val === current) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  sel.onchange = () => onChange(sel.value);
+  return sel;
+}
+
+function renderApps() {
+  const q = (document.getElementById("appSearch").value || "").toLowerCase().trim();
+  const listEl = document.getElementById("appList");
+  listEl.innerHTML = "";
+
+  const filtered = installedApps
+    .filter((pkg) => {
+      if (!q) return true;
+      const lbl = (gameLabelsMap[pkg] || "").toLowerCase();
+      return pkg.toLowerCase().includes(q) || lbl.includes(q);
+    })
+    .sort((a, b) => {
+      const aa = activeGamesSet.has(a) ? 0 : 1;
+      const bb = activeGamesSet.has(b) ? 0 : 1;
+      return aa !== bb ? aa - bb : a.localeCompare(b);
+    });
+
+  const tsCustomCnt = Object.keys(gameTsRulesMap).length;
+  document.getElementById("gamesSummary").textContent =
+    "Activos: " + activeGamesSet.size + " | XArena: " + xarenaGamesSet.size + " | T-SAFE propios: " + tsCustomCnt + " | Mostrando: " + filtered.length;
+
+  filtered.slice(0, 150).forEach((pkg) => {
+    const isAct = activeGamesSet.has(pkg);
+    const isXa = xarenaGamesSet.has(pkg);
+    const rule = gameRulesMap[pkg] || { cls: "AUTO", fps: "off", down: "off", rr: "off", uncap: "0", aot: "1" };
+    const tsRule = gameTsRulesMap[pkg];
+    const friendly = gameLabelsMap[pkg] || "";
+
+    const row = document.createElement("div");
+    row.className = "app-row";
+
+    const top = document.createElement("div");
+    top.className = "app-top";
+
+    const info = document.createElement("div");
+    info.style.minWidth = "0";
+    const pkgDiv = document.createElement("div");
+    pkgDiv.className = "app-pkg";
+    pkgDiv.textContent = friendly || pkg;
+    info.appendChild(pkgDiv);
+    if (friendly) {
+      const subDiv = document.createElement("div");
+      subDiv.className = "app-sub";
+      subDiv.textContent = pkg;
+      info.appendChild(subDiv);
+    }
+    if (isAct) {
+      const tagDiv = document.createElement("div");
+      tagDiv.className = isXa ? "app-tag xarena" : "app-tag";
+      tagDiv.textContent = isXa ? "● XARENA + ACTIVO" : "● JUEGO ACTIVO";
+      if (tsRule) {
+        const sp = document.createElement("span");
+        sp.className = "app-tag-ts";
+        sp.textContent = " | T-SAFE: " + tsRule.sens + " · " + (tsRule.rr === "off" ? "Sys" : tsRule.rr + "Hz") + " · " + tsRule.hwui + "%";
+        tagDiv.appendChild(sp);
+      }
+      info.appendChild(tagDiv);
+    }
+
+    const btn = document.createElement("button");
+    btn.className = isAct ? "btn btn-xs danger" : "btn btn-xs primary";
+    btn.textContent = isAct ? "[- DEL]" : "[+ ADD]";
+    btn.onclick = () => toggleGame(pkg, !isAct);
+
+    top.appendChild(info);
+    top.appendChild(btn);
+    row.appendChild(top);
+
+    if (isAct) {
+      const ctrls = document.createElement("div");
+      ctrls.className = "app-controls";
+
+      const clsSel = makeSelect(
+        [["AUTO", "Class:AUTO"], ["COMP", "Class:COMP"], ["HEAVY", "Class:HEAVY"], ["EMU", "Class:EMU"]],
+        rule.cls,
+        (v) => saveRule(pkg, v, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, rrSel.value, uncapSel.value, aotSel.value, "ruleClass")
+      );
+      ctrls.appendChild(clsSel);
+
+      const rrSel = makeSelect(
+        [["off", "Hz:Sistema"], ["144", "Hz:144"], ["120", "Hz:120"], ["90", "Hz:90"], ["60", "Hz:60"]],
+        rule.rr,
+        (v) => saveRule(pkg, clsSel.value, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, v, uncapSel.value, aotSel.value, "ruleRr")
+      );
+      ctrls.appendChild(rrSel);
+
+      const uncapSel = makeSelect(
+        [["0", "60Hz:Cap"], ["1", "60Hz:Uncap"]],
+        rule.uncap,
+        (v) => saveRule(pkg, clsSel.value, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, rrSel.value, v, aotSel.value, "ruleUncap")
+      );
+      ctrls.appendChild(uncapSel);
+
+      const aotSel = makeSelect(
+        [["1", "AOT:ON"], ["0", "AOT:OFF"]],
+        rule.aot,
+        (v) => saveRule(pkg, clsSel.value, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, rrSel.value, uncapSel.value, v, "ruleAot")
+      );
+      ctrls.appendChild(aotSel);
+
+      let fpsSel, downSel;
+      if (gmApiSupported) {
+        fpsSel = makeSelect(
+          [["off", "FPS:Auto"], ["60", "FPS:60"], ["90", "FPS:90"], ["120", "FPS:120"]],
+          rule.fps,
+          (v) => saveRule(pkg, clsSel.value, v, downSel.value, rrSel.value, uncapSel.value, aotSel.value, "gamesTab")
+        );
+        downSel = makeSelect(
+          [["off", "Res:100%"], ["0.90", "Res:90%"], ["0.85", "Res:85%"], ["0.75", "Res:75%"], ["0.70", "Res:70%"]],
+          rule.down,
+          (v) => saveRule(pkg, clsSel.value, fpsSel.value, v, rrSel.value, uncapSel.value, aotSel.value, "gamesTab")
+        );
+        ctrls.appendChild(fpsSel);
+        ctrls.appendChild(downSel);
+      }
+
+      const tsBtn = document.createElement("button");
+      tsBtn.className = tsRule ? "btn btn-xs amber" : "btn btn-xs";
+      tsBtn.textContent = tsRule ? "[T-SAFE:Propio]" : "[T-SAFE:Global]";
+      tsBtn.onclick = () => openGameTsModal(pkg, friendly);
+      ctrls.appendChild(tsBtn);
+
+      const nameBtn = document.createElement("button");
+      nameBtn.className = "btn btn-xs";
+      nameBtn.textContent = "[NAME]";
+      nameBtn.onclick = () => openNameModal(pkg, friendly);
+      ctrls.appendChild(nameBtn);
+
+      const qBtn = document.createElement("button");
+      qBtn.className = "help-btn";
+      qBtn.textContent = "?";
+      qBtn.onclick = () => openHelp("gameTs");
+      ctrls.appendChild(qBtn);
+
+      row.appendChild(ctrls);
+    }
+
+    listEl.appendChild(row);
+  });
+}
+
+function openNameModal(pkg, current) {
+  editingNamePkg = pkg;
+  document.getElementById("nmPkg").textContent = pkg;
+  document.getElementById("nmInput").value = current || "";
+  document.getElementById("nameModal").classList.add("open");
+}
+
+function closeNameModal() {
+  document.getElementById("nameModal").classList.remove("open");
+}
+
+async function submitGameName() {
+  const pkg = editingNamePkg;
+  const raw = document.getElementById("nmInput").value || "";
+  const clean = raw.replace(/[=\r\n`$"';|&\\()<>?*[\]{}]/g, "").trim();
+  closeNameModal();
+  if (!pkg) return;
+  logTerm("> Nombre visible " + pkg + " -> " + (clean || "AUTO"));
+  const res = await execShell(CTL + " set_label " + pkg + (clean ? " '" + clean + "'" : ""));
+  logTerm(res.stdout.trim() || res.stderr || "OK");
+  await loadApps();
+}
+
+async function saveRule(pkg, cls, fps, down, rr, uncap, aot, docKey) {
+  logTerm("> Regla " + pkg + " -> class=" + cls + " rr=" + rr + " uncap=" + uncap + " aot=" + aot);
+  const cmd = [CTL, "set_rule", pkg, cls, fps, down, rr, uncap, aot].join(" ");
+  const res = await execShell(cmd);
+  const out = res.stdout.trim() || res.stderr || "OK";
+  logTerm(out);
+  if (cls === "AUTO" && fps === "off" && down === "off" && rr === "off" && uncap === "0" && aot === "1") {
+    delete gameRulesMap[pkg];
+  } else {
+    gameRulesMap[pkg] = { cls, fps, down, rr, uncap, aot };
+  }
+  await refreshStatus();
+  notifyChange(docKey || "gamesTab", pkg + " -> Class:" + cls + " | Hz:" + (rr === "off" ? "Sistema" : rr) + " | Uncap:" + (uncap === "1" ? "ON" : "OFF") + " | AOT:" + (aot === "1" ? "ON" : "OFF"));
+}
+
+async function toggleGame(pkg, add) {
+  if (!/^[a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+$/.test(pkg)) return;
+  logTerm((add ? "> Añadiendo " : "> Quitando ") + pkg + "...");
+  const res = await execShell(CTL + (add ? " add " : " del ") + pkg);
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("ERROR: " + res.stderr, true);
+    return;
+  }
+  await loadApps();
+  await refreshStatus();
+  const out = res.stdout.trim() || "OK";
+  logTerm(out);
+  notifyChange("gamesTab", (add ? "Agregado a la lista activa: " : "Excluido de la lista activa: ") + pkg);
+}
+
+async function syncXArena() {
+  logTerm("> Re-escaneando juegos, XArena y etiquetas...");
+  const res = await execShell(CTL + " rescan");
+  const out = res.stdout.trim() || res.stderr || "Done.";
+  logTerm(out);
+  await loadApps();
+  await refreshStatus();
+  notifyChange("gamesTab", out);
+}
+
+async function compileGames() {
+  logTerm("> Optimizando ART speed-profile (solo juegos pendientes)...");
+  const res = await execShell(CTL + " art_boost");
+  const out = res.stdout.trim() || res.stderr || "Done.";
+  logTerm(out);
+  await refreshStatus();
+  notifyChange("artBoostNow", out);
+}
+
+async function restartDaemon() {
+  logTerm("> Recargando / comprobando demonio...");
+  const res = await execShell(CTL + " restart");
+  const out = res.stdout.trim() || res.stderr || "Done.";
+  logTerm(out);
+  setTimeout(refreshStatus, 800);
+}
+
+async function loadSessionLog() {
+  const res = await execShell(CTL + " log");
+  document.getElementById("sessionBox").textContent = (res.stdout || "").trim() || "Aún no hay sesiones registradas.";
+}
+
+applyTheme(currentThemeId, true);
+updatePopupToggleBtn();
+renderManualAccordion();
+refreshStatus();
+setInterval(() => {
+  if (document.getElementById("tab-dash").classList.contains("active")) {
+    refreshStatus();
+  }
+}, 5000);
+</script>
+</body>
+</html>
