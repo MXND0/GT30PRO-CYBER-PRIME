@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — cyber_ctl.sh (v1.5.2-beta)
+# GT 30 PRO CYBER PRIME — cyber_ctl.sh (v1.6.0)
 # Author: CYBERxEVO
-# Atomic CLI controller: Per-Game Independent THERMAL_SAFE, 3-Level T-SAFE Sensitivity,
-# Calibrated MT6897 Thermal Engine, Pure-Shell Live FPS, Reversible Refresh Rate & XArena.
+# Atomic CLI controller: Real Battery Power (W/mA), CPU Cluster Clocks, XOS Flags,
+# Per-Game Independent THERMAL_SAFE, BLAST FPS, Reload vs Real Restart & XArena.
 
 STATE_DIR="/data/local/tmp/cyber_prime"
 if [ -f "$STATE_DIR/cyber_lib.sh" ]; then
@@ -45,6 +45,25 @@ _update_status_now() {
         "$ctrl" "$prof" "$act" "${cur_state:-idle}" \
         "${cur_game:-none}" "${cur_label:-none}" "${cur_class:-NONE}" \
         "${cur_cap:-none}" "${cur_gm:-none}" "$hwui" "$hud" "${cur_pid:-0}"
+}
+
+_launch_service() {
+    local svc="$1" ax_bb="/data/user_de/0/com.android.shell/axeron/bin/busybox"
+    local old_pid="" old_exe=""
+    if [ -f "$PID_FILE" ]; then
+        old_pid=$(cat "$PID_FILE" 2>/dev/null)
+        [ -n "$old_pid" ] && old_exe=$(readlink "/proc/$old_pid/exe" 2>/dev/null)
+    fi
+    if [ -n "$old_exe" ] && [ -x "$old_exe" ]; then
+        case "$old_exe" in
+            *busybox) nohup "$old_exe" sh "$svc" >/dev/null 2>&1 & return 0 ;;
+        esac
+    fi
+    if [ -x "$ax_bb" ]; then
+        nohup "$ax_bb" sh "$svc" >/dev/null 2>&1 &
+    else
+        nohup sh "$svc" >/dev/null 2>&1 &
+    fi
 }
 
 CMD="$1"
@@ -316,6 +335,7 @@ case "$CMD" in
         _read_thermal_hal
         _read_battery_info
         _read_live_rr
+        _read_cpu_clocks
         cur_state=$(_read_status_kv state)
         cur_game=$(_read_status_kv active_game)
         LIVE_FPS="0"
@@ -354,6 +374,17 @@ case "$CMD" in
         printf 'live_mali_max=%s\n' "$CD_MALI_MAX"
         printf 'live_bat=%s\n' "$BAT_LEVEL"
         printf 'live_pwr=%s\n' "$PWR_MODE"
+        printf 'live_pwr_ma=%s\n' "$PWR_MA"
+        printf 'live_pwr_mv=%s\n' "$PWR_MV"
+        printf 'live_pwr_mw=%s\n' "$PWR_MW"
+        printf 'live_pwr_w=%s\n' "$PWR_W_STR"
+        printf 'live_xos_bypass=%s\n' "$XOS_BYPASS"
+        printf 'live_xos_rr_cap=%s\n' "$XOS_RR_CAP"
+        printf 'live_xos_game_mode=%s\n' "$XOS_GAME_MODE"
+        printf 'live_xos_esports=%s\n' "$XOS_ESPORTS"
+        printf 'live_cpu_l_mhz=%s\n' "$CPU_L_MHZ"
+        printf 'live_cpu_b_mhz=%s\n' "$CPU_B_MHZ"
+        printf 'live_cpu_p_mhz=%s\n' "$CPU_P_MHZ"
         printf 'live_tstat=%s\n' "$HAL_TSTAT"
         printf 'live_tsys=%s\n' "$HAL_SYS_TSTAT"
         printf 'live_tchassis=%s\n' "$HAL_CHASSIS_STAT"
@@ -514,7 +545,7 @@ case "$CMD" in
         printf 'OK:COMPILED=%s ALREADY_CLEAN_OR_EXCL=%s\n' "$CNT" "$SKIP"
         ;;
 
-    restart)
+    reload)
         ALIVE=0
         if [ -f "$PID_FILE" ]; then
             P=$(cat "$PID_FILE" 2>/dev/null)
@@ -525,9 +556,35 @@ case "$CMD" in
             printf 'OK:DAEMON_RELOAD_SIGNALED\n'
         else
             MD=$(cat "$MODDIR_FILE" 2>/dev/null)
-            if [ -n "$MD" ] && [ -f "$MD/service.sh" ]; then
-                nohup sh "$MD/service.sh" >/dev/null 2>&1 &
+            SVC=""
+            [ -n "$MD" ] && [ -f "$MD/service.sh" ] && SVC="$MD/service.sh"
+            [ -z "$SVC" ] && [ -f "${0%/*}/service.sh" ] && SVC="${0%/*}/service.sh"
+            if [ -n "$SVC" ]; then
+                _launch_service "$SVC"
                 printf 'OK:DAEMON_STARTED\n'
+            else
+                printf 'WARN:MODDIR_NOT_FOUND_REBOOT_NEEDED\n'
+            fi
+        fi
+        ;;
+
+    restart)
+        MD=$(cat "$MODDIR_FILE" 2>/dev/null)
+        SVC=""
+        [ -n "$MD" ] && [ -f "$MD/service.sh" ] && SVC="$MD/service.sh"
+        [ -z "$SVC" ] && [ -f "${0%/*}/service.sh" ] && SVC="${0%/*}/service.sh"
+        if [ -n "$SVC" ]; then
+            _launch_service "$SVC"
+            printf 'OK:DAEMON_RESTARTED\n'
+        else
+            ALIVE=0
+            if [ -f "$PID_FILE" ]; then
+                P=$(cat "$PID_FILE" 2>/dev/null)
+                [ -n "$P" ] && [ -d "/proc/$P" ] && ALIVE=1
+            fi
+            if [ "$ALIVE" = "1" ]; then
+                touch "$RELOAD_FLAG"
+                printf 'WARN:SVC_NOT_FOUND_SIGNALED_RELOAD\n'
             else
                 printf 'WARN:MODDIR_NOT_FOUND_REBOOT_NEEDED\n'
             fi
@@ -543,7 +600,7 @@ case "$CMD" in
         ;;
 
     *)
-        printf 'Usage: cyber_ctl.sh {set|set_ts|set_game_ts|del_game_ts|set_sens|set_opt|hud|status|apps|set_label|set_rule|add|del|rescan|silence_ui|art_boost|restart|log}\n'
+        printf 'Usage: cyber_ctl.sh {set|set_ts|set_game_ts|del_game_ts|set_sens|set_opt|hud|status|apps|set_label|set_rule|add|del|rescan|silence_ui|art_boost|reload|restart|log}\n'
         exit 1
         ;;
 esac

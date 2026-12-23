@@ -1,4 +1,4 @@
-# GT 30 PRO CYBER PRIME v1.5.2-beta — Supplementary Game & Emulator List
+# GT 30 PRO CYBER PRIME v1.6.0 — Supplementary Game & Emulator List
 # Note: XArena (game_space_*) games + Android CATEGORY_GAME apps are auto-discovered!
 
 # Competitive Shooters & Battle Royale
@@ -68,6 +68,7 @@ com.ea.gp.fifamobile
 com.firsttouchgames.dls7
 com.studiowildcard.wardrumstudios.ark
 com.pantheraplay.soulhuntresspremium
+com.crysis2.medition
 
 # Emulators, PC Wrappers & Ports (Mali-G615 Vulkan friendly)
 app.gamenative

@@ -1,13 +1,13 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — cyber_lib.sh (v1.5.2-beta)
+# GT 30 PRO CYBER PRIME — cyber_lib.sh (v1.6.0)
 # Author: CYBERxEVO
 # Real-verified MT6897 / Android 16 / XOS 16.3.0 helpers:
+# Real Battery Power (W/mA), Live CPU Cluster Clocks (L/B/P MHz), XOS Bypass & RR-Cap telemetry,
 # Per-Game Independent THERMAL_SAFE overrides, ThermalHAL AIDL 3 + Board NTC,
-# real SurfaceFlinger FPS telemetry, anti-spike ESPORTS persistence, 3-level sensitivity,
-# clear trigger labels, ADPF CPU + SF hint, reversible tran_refresh_mode,
-# safe screen-off ART compilation, and full marker-based rollback.
+# BLAST-prioritized SurfaceFlinger FPS telemetry, GPU+SoC hysteresis, anti-spike ESPORTS persistence,
+# ADPF CPU + SF hint, reversible tran_refresh_mode, safe screen-off ART & marker rollback.
 
-MODULE_VER="1.5.2-beta"
+MODULE_VER="1.6.0"
 IS_ROOT=0
 [ "$(id -u 2>/dev/null)" = "0" ] && IS_ROOT=1
 
@@ -62,6 +62,19 @@ BAT_TEMP_DC=350
 BAT_LEVEL=50
 BAT_STATUS=3
 PWR_MODE="BAT"
+PWR_MA=0
+PWR_MV=0
+PWR_MW=0
+PWR_W_STR="--"
+
+# Passive XOS 16.3.0 native flags & CPU cluster clocks (read-only, uid=2000 verified)
+XOS_BYPASS=0
+XOS_RR_CAP=0
+XOS_GAME_MODE=0
+XOS_ESPORTS=0
+CPU_L_MHZ=0
+CPU_B_MHZ=0
+CPU_P_MHZ=0
 
 # Live display, FPS & ADPF globals
 RR_SYS_MODE="10000"
@@ -126,7 +139,7 @@ _print_cyber_banner() {
         "##      #   ## ## ##   ## #  //\\\\ ##    ###  ## ##" \
         " ####   #   ####  #### ## ##      ####   #    ### " \
         "====================================================" \
-        " GT 30 PRO CYBER PRIME v1.5.2-beta | MT6897 / XOS16 " \
+        " GT 30 PRO CYBER PRIME v1.6.0 | MT6897 / XOS16      " \
         "===================================================="
 }
 
@@ -210,22 +223,10 @@ _get_game_ts_rule() {
     line=$(awk -F'|' -v p="$pkg" '$1 == p {print; exit}' "$GAME_TS_RULES" 2>/dev/null)
     [ -n "$line" ] || return 0
 
-    local rest="${line#*|}" s rr hw hi sf ku ov tr
-    s="${rest%%|*}"
-    if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-    rr="${rest%%|*}"
-    if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-    hw="${rest%%|*}"
-    if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-    hi="${rest%%|*}"
-    if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-    sf="${rest%%|*}"
-    if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-    ku="${rest%%|*}"
-    if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-    ov="${rest%%|*}"
-    if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-    tr="${rest%%|*}"
+    local _p s rr hw hi sf ku ov tr
+    IFS='|' read -r _p s rr hw hi sf ku ov tr <<EOF
+$line
+EOF
 
     case "$s" in CONSERVADOR|ESTANDAR|GAMING) GTS_SENS="$s" ;; *) GTS_SENS="ESTANDAR" ;; esac
     case "$rr" in off|60|90|120) GTS_RR="$rr" ;; *) GTS_RR="90" ;; esac
@@ -421,14 +422,30 @@ _read_live_fps() {
 
     local layers layer res f_val t_val best_fps=0 best_ts="0" cnt=0
     layers=$(dumpsys SurfaceFlinger --list 2>/dev/null | grep -F "$pkg" | awk '
-        /ActivityRecord\{|ActivityRecordInputSink/ { next }
+        /ActivityRecord\{|ActivityRecordInputSink|Bounds for - |Background for |_transition-leash|animation-leash/ { next }
         {
             s = $0
             sub(/^RequestedLayerState\{/, "", s)
             sub(/[[:space:]]+parentId=.*$/, "", s)
+            sub(/[[:space:]]+relativeParentId=.*$/, "", s)
             sub(/[[:space:]]+z=.*$/, "", s)
             sub(/\}$/, "", s)
-            if (s != "") print s
+            if (s == "") next
+            if (s ~ /\(BLAST\)/) {
+                p1[++n1] = s
+            } else if (s ~ /SurfaceView\[/) {
+                p2[++n2] = s
+            } else if (s !~ /^[0-9a-fA-F]{5,8}[[:space:]]+/) {
+                p3[++n3] = s
+            } else {
+                p4[++n4] = s
+            }
+        }
+        END {
+            for (i = 1; i <= n1; i++) print p1[i]
+            for (i = 1; i <= n2; i++) print p2[i]
+            for (i = 1; i <= n3; i++) print p3[i]
+            for (i = 1; i <= n4; i++) print p4[i]
         }
     ')
     [ -n "$layers" ] || return 0
@@ -436,7 +453,7 @@ _read_live_fps() {
     while IFS= read -r layer; do
         [ -n "$layer" ] || continue
         cnt=$((cnt + 1))
-        [ "$cnt" -gt 6 ] && break
+        [ "$cnt" -gt 8 ] && break
         res=$(dumpsys SurfaceFlinger --latency "$layer" 2>/dev/null | awk '
             NR == 1 { next }
             NF >= 3 {
@@ -583,7 +600,7 @@ _probe_gamemanager_api() {
         return 0
     fi
     local out rc
-    out=$(cmd game --help 2>&1)
+    out=$(cmd game help 2>&1)
     rc=$?
     if [ "$rc" -eq 0 ] && ! printf '%s\n' "$out" | grep -qiE '(failed transaction|unknown command|exception|securityexception)'; then
         GM_API_OK="1"
@@ -656,6 +673,7 @@ _lookup_known_game_label() {
         com.ea.gp.fifamobile)               printf 'EA SPORTS FC Mobile\n' ;;
         com.firsttouchgames.dls3|com.firsttouchgames.dls7) printf 'Dream League Soccer\n' ;;
         com.studiowildcard.wardrumstudios.ark) printf 'ARK Survival\n' ;;
+        com.crysis2.medition)               printf 'Crysis 2\n' ;;
 
         # Emulators, PC Wrappers & Ports
         app.gamenative)                     printf 'GameNative\n' ;;
@@ -906,9 +924,90 @@ EOF
     fi
 }
 
-# ── Battery level & charger/Bypass detection ───────────────────
+# ── Passive XOS 16.3.0 native flags (single binder call) ───────
+_read_xos_flags() {
+    local parsed
+    XOS_BYPASS=0
+    XOS_RR_CAP=0
+    XOS_GAME_MODE=0
+    XOS_ESPORTS=0
+    parsed=$(settings list global 2>/dev/null | awk -F= '
+        $1 == "os_bypass_status"                         { byp = ($2 + 0 > 0) ? 1 : 0 }
+        $1 == "tran_high_temperature_limit_refresh_rate" { cap = ($2 + 0 > 0) ? 1 : 0 }
+        $1 == "transsion_game_mode"                      { gm  = ($2 + 0 > 0) ? 1 : 0 }
+        $1 == "os_game_e_sports_mode"                    { esp = ($2 + 0 > 0) ? 1 : 0 }
+        END { printf "%d %d %d %d\n", byp+0, cap+0, gm+0, esp+0 }
+    ')
+    if [ -n "$parsed" ]; then
+        read -r XOS_BYPASS XOS_RR_CAP XOS_GAME_MODE XOS_ESPORTS <<EOF
+$parsed
+EOF
+    fi
+    case "$XOS_BYPASS" in 0|1) ;; *) XOS_BYPASS=0 ;; esac
+    case "$XOS_RR_CAP" in 0|1) ;; *) XOS_RR_CAP=0 ;; esac
+    case "$XOS_GAME_MODE" in 0|1) ;; *) XOS_GAME_MODE=0 ;; esac
+    case "$XOS_ESPORTS" in 0|1) ;; *) XOS_ESPORTS=0 ;; esac
+}
+
+# ── Real Battery Power Draw (W / mA / mV) — MT6375 sysfs (32-bit safe) ─
+_read_power_draw() {
+    local cur_raw volt_raw parsed
+    PWR_MA=0
+    PWR_MV=0
+    PWR_MW=0
+    PWR_W_STR="--"
+
+    cur_raw=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null | tr -d ' \r\n')
+    case "$cur_raw" in ''|*[!0-9-]*) cur_raw="" ;; esac
+    if [ -z "$cur_raw" ]; then
+        cur_raw=$(cat /sys/class/power_supply/battery/current_avg 2>/dev/null | tr -d ' \r\n')
+    fi
+    volt_raw=$(cat /sys/class/power_supply/battery/voltage_now 2>/dev/null | tr -d ' \r\n')
+
+    case "$cur_raw" in ''|*[!0-9-]*) return 0 ;; esac
+    case "$volt_raw" in ''|*[!0-9]*) return 0 ;; esac
+    [ "$volt_raw" -gt 0 ] 2>/dev/null || return 0
+
+    parsed=$(awk -v c="$cur_raw" -v v="$volt_raw" '
+        BEGIN {
+            ma = c / 1000.0
+            mv = (v > 100000) ? (v / 1000.0) : v
+            mw = (ma * mv) / 1000.0
+            w  = mw / 1000.0
+            if (w > 0.05)       wstr = sprintf("+%.1fW", w)
+            else if (w < -0.05) wstr = sprintf("%.1fW", w)
+            else                wstr = "0.0W"
+            printf "%.0f %.0f %.0f %s\n", ma, mv, mw, wstr
+        }
+    ')
+    if [ -n "$parsed" ]; then
+        read -r PWR_MA PWR_MV PWR_MW PWR_W_STR <<EOF
+$parsed
+EOF
+    fi
+    case "$PWR_MA" in ''|*[!0-9-]*) PWR_MA=0 ;; esac
+    case "$PWR_MV" in ''|*[!0-9]*) PWR_MV=0 ;; esac
+    case "$PWR_MW" in ''|*[!0-9-]*) PWR_MW=0 ;; esac
+    [ -n "$PWR_W_STR" ] || PWR_W_STR="--"
+}
+
+# ── Live CPU Cluster Clocks (MHz) — Little/Big/Prime (read-only) ─
+_read_cpu_clocks() {
+    local f0 f4 f7
+    f0=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null | tr -d ' \r\n')
+    f4=$(cat /sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq 2>/dev/null | tr -d ' \r\n')
+    f7=$(cat /sys/devices/system/cpu/cpu7/cpufreq/scaling_cur_freq 2>/dev/null | tr -d ' \r\n')
+    case "$f0" in ''|*[!0-9]*) CPU_L_MHZ=0 ;; *) CPU_L_MHZ=$((f0 / 1000)) ;; esac
+    case "$f4" in ''|*[!0-9]*) CPU_B_MHZ=0 ;; *) CPU_B_MHZ=$((f4 / 1000)) ;; esac
+    case "$f7" in ''|*[!0-9]*) CPU_P_MHZ=0 ;; *) CPU_P_MHZ=$((f7 / 1000)) ;; esac
+}
+
+# ── Battery level, wattage & exact Bypass detection ────────────
 _read_battery_info() {
     local dump bt ac usb wl
+    _read_xos_flags
+    _read_power_draw
+
     dump=$(dumpsys battery 2>/dev/null)
     bt=$(printf '%s\n' "$dump" | awk '/temperature:/ {print $2; exit}')
     BAT_LEVEL=$(printf '%s\n' "$dump" | awk '/level:/ {print $2; exit}')
@@ -928,7 +1027,7 @@ _read_battery_info() {
     case "$BAT_LEVEL" in ''|*[!0-9]*) BAT_LEVEL=50 ;; esac
 
     if [ "$ac" = "true" ] || [ "$usb" = "true" ] || [ "$wl" = "true" ]; then
-        if [ "$BAT_STATUS" = "4" ] || [ "$BAT_STATUS" = "3" ]; then
+        if [ "$XOS_BYPASS" = "1" ] || [ "$BAT_STATUS" = "4" ] || [ "$BAT_STATUS" = "3" ]; then
             PWR_MODE="BYPASS"
         elif [ "$ac" = "true" ]; then
             PWR_MODE="AC"
@@ -972,7 +1071,7 @@ _hal_tag() {
     fi
 }
 
-# ── Calibrated MT6897 ThermalHAL AIDL 3 state machine (v1.5.2) ─
+# ── Calibrated MT6897 ThermalHAL AIDL 3 state machine (v1.6.0) ─
 # Resolves per-game THERMAL_SAFE sensitivity/params automatically via CURRENT_GAME.
 _compute_target_game_mode() {
     local prev_trig="${THERMAL_TRIGGER:-NONE}"
@@ -1018,25 +1117,25 @@ _compute_target_game_mode() {
 
     # 2) Base THERMAL_SAFE thresholds by effective sensitivity (per-game or global)
     local t_guard_bat t_rec_guard_bat t_guard_skin t_rec_guard_skin
-    local t_guard_soc t_rec_guard_soc t_guard_gpu m_guard
+    local t_guard_soc t_rec_guard_soc t_guard_gpu t_rec_guard_gpu m_guard
     case "${EFF_TS_SENS:-ESTANDAR}" in
         CONSERVADOR)
             t_guard_bat=415; t_rec_guard_bat=395
             t_guard_skin=460; t_rec_guard_skin=435
             t_guard_soc=950; t_rec_guard_soc=880
-            t_guard_gpu=950; m_guard=5
+            t_guard_gpu=950; t_rec_guard_gpu=880; m_guard=5
             ;;
         GAMING)
             t_guard_bat=435; t_rec_guard_bat=415
             t_guard_skin=490; t_rec_guard_skin=460
             t_guard_soc=990; t_rec_guard_soc=920
-            t_guard_gpu=990; m_guard=8
+            t_guard_gpu=990; t_rec_guard_gpu=920; m_guard=8
             ;;
         *)
             t_guard_bat=425; t_rec_guard_bat=405
             t_guard_skin=475; t_rec_guard_skin=445
             t_guard_soc=970; t_rec_guard_soc=900
-            t_guard_gpu=970; m_guard=6
+            t_guard_gpu=970; t_rec_guard_gpu=900; m_guard=6
             ;;
     esac
 
@@ -1049,7 +1148,7 @@ _compute_target_game_mode() {
         t_guard_bat=$((t_guard_bat - 5));       t_rec_guard_bat=$((t_rec_guard_bat - 5))
         t_guard_skin=$((t_guard_skin - 10));    t_rec_guard_skin=$((t_rec_guard_skin - 10))
         t_guard_soc=$((t_guard_soc - 20));      t_rec_guard_soc=$((t_rec_guard_soc - 20))
-        t_guard_gpu=$((t_guard_gpu - 20))
+        t_guard_gpu=$((t_guard_gpu - 20));      t_rec_guard_gpu=$((t_rec_guard_gpu - 20))
     fi
 
     # External power / Bypass headroom bonus (+1.0C chassis/bat, +2.0C silicon)
@@ -1061,18 +1160,11 @@ _compute_target_game_mode() {
         t_guard_bat=$((t_guard_bat + 10));      t_rec_guard_bat=$((t_rec_guard_bat + 10))
         t_guard_skin=$((t_guard_skin + 10));    t_rec_guard_skin=$((t_rec_guard_skin + 10))
         t_guard_soc=$((t_guard_soc + 20));      t_rec_guard_soc=$((t_rec_guard_soc + 20))
-        t_guard_gpu=$((t_guard_gpu + 20))
-    fi
-
-    # Priority 1: Critical battery without charger
-    if [ "$PWR_MODE" = "BAT" ] && [ "$BAT_LEVEL" -le 15 ]; then
-        THERMAL_TRIGGER="LOW_BAT"
-        TARGET_MODE="THERMAL_SAFE"
-        return
+        t_guard_gpu=$((t_guard_gpu + 20));      t_rec_guard_gpu=$((t_rec_guard_gpu + 20))
     fi
 
     if [ "$ENABLE_THERMAL_GUARD" = "1" ]; then
-        # Priority 2A: Hard immediate safety triggers (no streak wait)
+        # Priority 1A: Hard emergency safety triggers (always override LOW_BAT)
         if [ "$BAT_TEMP_DC" -ge 450 ]; then
             THERMAL_TRIGGER="EMERG_BAT"; GUARD_STREAK=2; TARGET_MODE="THERMAL_SAFE"; return
         elif [ "$SKIN_TEMP_DC" -ge 510 ]; then
@@ -1081,7 +1173,19 @@ _compute_target_game_mode() {
             THERMAL_TRIGGER="EMERG_SOC"; GUARD_STREAK=2; TARGET_MODE="THERMAL_SAFE"; return
         elif [ "$HAL_CHASSIS_STAT" -ge 2 ]; then
             THERMAL_TRIGGER="HAL_MOD"; GUARD_STREAK=2; TARGET_MODE="THERMAL_SAFE"; return
-        elif [ "$BAT_TEMP_DC" -ge "$t_guard_bat" ]; then
+        fi
+    fi
+
+    # Priority 1B: Critical battery without charger
+    if [ "$PWR_MODE" = "BAT" ] && [ "$BAT_LEVEL" -le 15 ]; then
+        THERMAL_TRIGGER="LOW_BAT"
+        TARGET_MODE="THERMAL_SAFE"
+        return
+    fi
+
+    if [ "$ENABLE_THERMAL_GUARD" = "1" ]; then
+        # Priority 2A: Immediate chassis/battery/Mali safety triggers (no streak wait)
+        if [ "$BAT_TEMP_DC" -ge "$t_guard_bat" ]; then
             THERMAL_TRIGGER="BAT"; GUARD_STREAK=2; TARGET_MODE="THERMAL_SAFE"; return
         elif [ "$SKIN_TEMP_DC" -gt 0 ] && [ "$SKIN_TEMP_DC" -ge "$t_guard_skin" ]; then
             THERMAL_TRIGGER="SKIN"; GUARD_STREAK=2; TARGET_MODE="THERMAL_SAFE"; return
@@ -1113,6 +1217,7 @@ _compute_target_game_mode() {
             if [ "$BAT_TEMP_DC" -gt "$t_rec_guard_bat" ] || \
                { [ "$SKIN_TEMP_DC" -gt 0 ] && [ "$SKIN_TEMP_DC" -gt "$t_rec_guard_skin" ]; } || \
                { [ "$SOC_TEMP_DC" -gt 0 ] && [ "$SOC_TEMP_DC" -gt "$t_rec_guard_soc" ]; } || \
+               { [ "$GPU_TEMP_DC" -gt 0 ] && [ "$GPU_TEMP_DC" -gt "$t_rec_guard_gpu" ]; } || \
                [ "$MALI_THROTTLE" -ge "$m_guard" ] || \
                [ "$HAL_CHASSIS_STAT" -ge 2 ]; then
                 if [ -n "$prev_trig" ] && [ "$prev_trig" != "NONE" ]; then
@@ -1176,6 +1281,7 @@ _write_status_snapshot() {
 
     _probe_gamemanager_api
     _read_live_rr
+    _read_cpu_clocks
     _resolve_effective_ts_params "${game:-}"
     t_lbl=$(_thermal_label "$HAL_TSTAT")
     h_tag=$(_hal_tag "$HAL_TSTAT" "$HAL_SRC")
@@ -1240,6 +1346,17 @@ mali_throttle=$MALI_THROTTLE
 mali_throttle_max=$CD_MALI_MAX
 bat_level=$BAT_LEVEL
 pwr_mode=$PWR_MODE
+pwr_ma=$PWR_MA
+pwr_mv=$PWR_MV
+pwr_mw=$PWR_MW
+pwr_w=$PWR_W_STR
+xos_bypass=$XOS_BYPASS
+xos_rr_cap=$XOS_RR_CAP
+xos_game_mode=$XOS_GAME_MODE
+xos_esports=$XOS_ESPORTS
+cpu_l_mhz=$CPU_L_MHZ
+cpu_b_mhz=$CPU_B_MHZ
+cpu_p_mhz=$CPU_P_MHZ
 thermal_status=$HAL_TSTAT
 thermal_sys=$HAL_SYS_TSTAT
 thermal_chassis=$HAL_CHASSIS_STAT
@@ -1279,7 +1396,7 @@ _auto_classify_game() {
             printf 'EMU\n'
             ;;
         *genshin*|*yuanshen*|*hkrpg*|*wuthering*|*mingchao*|*hotta*|\
-        *carx*|*blackdesert*|*diablo*|*ark*|*zenless*|*nap*|*realracing*)
+        *carx*|*blackdesert*|*diablo*|*ark*|*zenless*|*nap*|*realracing*|*crysis*)
             printf 'HEAVY\n'
             ;;
         *)
@@ -1300,18 +1417,10 @@ _get_game_rule() {
     if [ -n "$pkg" ] && [ -s "$GAME_RULES" ]; then
         line=$(awk -F'|' -v p="$pkg" '$1 == p {print; exit}' "$GAME_RULES" 2>/dev/null)
         if [ -n "$line" ]; then
-            local rest="${line#*|}" c f d rr u a
-            c="${rest%%|*}"
-            if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-            f="${rest%%|*}"
-            if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-            d="${rest%%|*}"
-            if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-            rr="${rest%%|*}"
-            if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-            u="${rest%%|*}"
-            if [ "${rest#*|}" != "$rest" ]; then rest="${rest#*|}"; else rest=""; fi
-            a="${rest%%|*}"
+            local _p c f d rr u a
+            IFS='|' read -r _p c f d rr u a <<EOF
+$line
+EOF
 
             case "$c" in AUTO|COMP|HEAVY|EMU) RULE_CLASS="$c" ;; esac
             case "$f" in off|30|45|60|90|120) RULE_FPS="$f" ;; esac

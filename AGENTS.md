@@ -22,14 +22,22 @@
    - Never compare nanosecond timestamps (`15+` digits) with shell `[ -gt ]`; use `awk` float/double comparison (`_read_live_fps`).
    - Never use `$10` directly; use `shift 9; VAR="$1"`.
    - In `_aot_idle_step`, check `/proc/$cpid/status` for `State: Z` instead of `kill -0` to avoid `mksh` zombie hang traps.
+   - NEVER use unescaped `|` inside double-quoted parameter expansions (`"${line#*|}"` / `"${rest%%|*}"`) — Android `mksh` mis-parses them! Always use `IFS='|' read -r ... <<EOF`.
    - Always validate all `.sh` files with `sh -n` before shipping.
-5. **Release Packaging:** The installable AxManager `.zip` MUST contain ONLY the 9 module files (`module.prop`, `customize.sh`, `service.sh`, `action.sh`, `uninstall.sh`, `cyber_lib.sh`, `cyber_ctl.sh`, `games_extra.txt`, `webroot/index.html`). Use `scripts/build_zip.sh`.
+5. **Release Packaging:** The installable AxManager `.zip` MUST contain ONLY the 9 module files (`module.prop`, `customize.sh`, `service.sh`, `action.sh`, `uninstall.sh`, `cyber_lib.sh`, `cyber_ctl.sh`, `games_extra.txt`, `webroot/index.html`) with LF line endings. Use `scripts/build_zip.sh` (which strips `\r` in staging). Keep `.gitattributes` enforcing `eol=lf`.
+6. **Backups & Phone Delivery Convention:**
+   - Before modifying code for a new version or fix, save a ZIP backup of the previous project state into `backups/` (ignored by Git).
+   - Deliver builds to the phone in `/storage/emulated/0/Download/GT30PRO-CYBER-PRIME-v<VER>/` containing the 9 LF module files plus the installable `.zip`.
+   - For fixes/corrections or incremental improvements on an existing version, place them in a named subfolder inside that version's folder (e.g., `/storage/emulated/0/Download/GT30PRO-CYBER-PRIME-v1.5.3-beta/GT30PRO-CYBER-PRIME-v1.5.3-beta-fix/`), matching the `v1.4/v1.4.x` convention.
 
 ## 3. Verified Working Knobs on XOS 16.3.0 (`uid=2000`)
-- `dumpsys thermalservice` (`ThermalHAL AIDL 3`: `SOC`, `CPU`, `GPU`, `SKIN`, `BATTERY`, `mali` cooling device).
+- `dumpsys thermalservice` (`ThermalHAL AIDL 3`: `SOC`, `CPU`, `GPU`, `SKIN`, `BATTERY`; note: `devfreq-13000000.mali` stays `0/64` on XOS 16.3.0 even at `92.8°C` GPU, and `/sys/class/thermal/` + `/sys/class/devfreq/13000000.mali/*` are unreadable on `uid=2000` — treat Mali cooling as passive telemetry only).
 - `settings get system tran_board_temperature`.
+- `/sys/class/power_supply/battery/{current_now,current_avg,voltage_now}` (real battery wattage W/mA/mV; prefer `current_now`).
+- `/sys/devices/system/cpu/cpu{0,4,7}/cpufreq/scaling_cur_freq` (live Little/Big/Prime cluster clocks).
+- Passive XOS flags: `os_bypass_status`, `tran_high_temperature_limit_refresh_rate`, `transsion_game_mode`, `os_game_e_sports_mode`.
 - `settings get/put system tran_refresh_mode` (`10000`=Auto, `60`/`90`/`120`/`144`).
-- `dumpsys SurfaceFlinger` (`activeMode` `vsyncRate`) + `--list` (`RequestedLayerState{...}`) + `--latency "<layer>"` (real live FPS in pure shell).
-- `debug.hwui.target_cpu_time_percent` (AOSP real default = `70%`), `debug.hwui.use_hint_manager`, `debug.sf.enable_adpf_cpu_hint`, `debug.graphics.game_default_frame_rate.disabled`.
+- `dumpsys SurfaceFlinger` (`activeMode` `vsyncRate`) + `--list` (`RequestedLayerState{...}`, prioritizing `(BLAST)`) + `--latency "<layer>"` (real live FPS in pure shell).
+- `debug.hwui.target_cpu_time_percent` (AOSP real default = `70%`), `debug.hwui.use_hint_manager`, `debug.hwui.use_buffer_age` (`debug_prop`, `rc=0`, re-applied on boot via `_set_debug_prop_tracked`), `debug.sf.enable_adpf_cpu_hint`, `debug.graphics.game_default_frame_rate.disabled`.
 - `dumpsys power` (`mWakefulness=Awake`) + `cmd package compile -m speed-profile` (screen-off `AotWorker`).
 - `am send-trim-memory <pkg> RUNNING_LOW` (cooperative cache trim for `EMU` / optional `T-SAFE`).

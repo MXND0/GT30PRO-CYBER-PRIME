@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>GT 30 PRO CYBER PRIME v1.5.2-beta — CYBERxEVO</title>
+<title>GT 30 PRO CYBER PRIME v1.6.0 — CYBERxEVO</title>
 <link rel="stylesheet" href="/internal/insets.css">
 <style>
   :root {
@@ -112,6 +112,7 @@
   .badge-on { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); box-shadow: var(--green-glow); }
   .badge-off { background: var(--red-dim); color: var(--red); border: 1px solid var(--red); box-shadow: var(--red-glow); }
   .badge-beta { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber); }
+  .badge-stable { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
   .badge-theme {
     background: var(--cyan-dim);
     color: var(--cyan);
@@ -644,10 +645,10 @@
 <span class="ascii-red">##      #   ## ## ##   ## #  </span><span class="ascii-green">//\\</span><span class="ascii-red"> ##    ###  ## ##</span>
 <span class="ascii-red"> ####   #   ####  #### ## ## </span><span class="ascii-green">    </span><span class="ascii-red"> ####   #    ### </span></pre>
   <div class="sub-bar">
-    <span>GT 30 PRO CYBER PRIME v1.5.2-beta // MT6897</span>
+    <span>GT 30 PRO CYBER PRIME v1.6.0 // MT6897</span>
     <span class="title-actions">
       <button id="themeQuickBtn" class="badge badge-theme" onclick="openThemeModal()">TEMA</button>
-      <span class="badge badge-beta">BETA</span>
+      <span class="badge badge-stable">STABLE</span>
       <span id="daemonBadge" class="badge badge-off">● CHECKING</span>
     </span>
   </div>
@@ -723,6 +724,19 @@
       <div class="stat-box">
         <div class="stat-label">HWUI / FPS / ADPF</div>
         <div id="stHwui" class="stat-val">--</div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:6px;">
+      <div class="stat-box">
+        <div class="stat-label" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>Potencia / XOS</span>
+          <button class="help-btn" style="min-width:16px;height:16px;font-size:9px;padding:0 3px;" onclick="openHelp('powerCpu')">?</button>
+        </div>
+        <div id="stPower" class="stat-val" style="font-size:11px;">--</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Relojes CPU (L / B / P)</div>
+        <div id="stCpuClk" class="stat-val" style="font-size:11px;">--</div>
       </div>
     </div>
   </div>
@@ -1036,10 +1050,11 @@
     <div class="card-title"><span>&gt;_ ACCIONES DEL MÓDULO</span></div>
     <div class="btn-grid">
       <button class="btn primary" onclick="compileGames()">[ART BOOST JUEGOS]</button>
-      <button class="btn" onclick="restartDaemon()">[REINICIAR DAEMON]</button>
+      <button class="btn" onclick="reloadDaemon()">[RECARGAR CONFIG]</button>
+      <button class="btn amber" onclick="restartDaemon()">[REINICIAR DAEMON]</button>
       <button class="btn" onclick="loadSessionLog()">[HISTORIAL TÉRMICO]</button>
-      <button class="btn danger" onclick="clearConsole()">[LIMPIAR CONSOLA]</button>
     </div>
+    <button class="btn btn-sm danger btn-full" onclick="clearConsole()">[LIMPIAR CONSOLA]</button>
     <div id="aotStateTxt" class="hint-txt">Estado AOT en reposo: --</div>
   </div>
 
@@ -1060,7 +1075,7 @@
 <!-- SHARED LIVE CONSOLE -->
 <div class="card" style="margin-bottom:0;">
   <div class="card-title"><span>&gt;_ TERMINAL OUTPUT</span><span id="bridgeTag" style="color:var(--muted)">CYBERxEVO</span></div>
-  <div id="termLog" class="console-box">[BOOT] GT 30 PRO CYBER PRIME v1.5.2-beta Console Ready.</div>
+  <div id="termLog" class="console-box">[BOOT] GT 30 PRO CYBER PRIME v1.6.0 Console Ready.</div>
 </div>
 
 <!-- INFO / EXPLANATION POPUP MODAL -->
@@ -1129,7 +1144,7 @@
         <div class="cfg-desc">Hz objetivo al entrar en THERMAL_SAFE con este juego.</div>
       </div>
       <div class="cfg-ctrl">
-        <select id="gtsRrSel" class="select-box">
+        <select id="gtsRrSel" class="select-box" onchange="updateGtsRrHint()">
           <option value="off">Sistema (No tocar)</option>
           <option value="90">90 Hz (Suave/Frío)</option>
           <option value="60">60 Hz (Máx. alivio)</option>
@@ -1144,12 +1159,13 @@
         <div class="cfg-desc">Elige si T-SAFE respeta los Hz del juego o los baja al refresco de arriba.</div>
       </div>
       <div class="cfg-ctrl">
-        <select id="gtsOvrrSel" class="select-box">
+        <select id="gtsOvrrSel" class="select-box" onchange="updateGtsRrHint()">
           <option value="0">Mantener Hz juego</option>
           <option value="1">Bajar con T-SAFE</option>
         </select>
       </div>
     </div>
+    <div id="gtsRrWarn" class="info-banner" style="margin-top:-2px;"></div>
 
     <div class="range-wrap">
       <div class="range-head">
@@ -1400,10 +1416,16 @@ const SENS_DESCRIPTIONS = {
 
 const DOCS = {
   overview: {
-    title: "Cómo funciona GT 30 PRO CYBER PRIME v1.5.2-beta",
-    what: "Lee tus sensores térmicos reales (SoC, CPU, GPU, Skin, Batería, Board NTC y Mali) + FPS reales desde SurfaceFlinger, detecta tus juegos de XArena o lista manual y aplica perfiles térmicos globales o independientes por cada juego.",
-    why: "En v1.5.2-beta puedes configurar THERMAL_SAFE por separado en cada juego, cambiar entre 11 temas Cyberpunk y ver con claridad qué sensor exacto disparó THERMAL_SAFE ([Por:TempBat], [Por:Skin], [Por:SoC]).",
+    title: "Cómo funciona GT 30 PRO CYBER PRIME v1.6.0",
+    what: "Lee sensores térmicos reales (SoC, CPU, GPU, Skin, Batería, Board NTC y Mali pasivo), potencia instantánea en Watts/mA (`current_now`), relojes CPU (Little/Big/Prime), banderas XOS (Bypass, XOS-RR-CAP, XArena) y FPS reales desde SurfaceFlinger con prioridad BLAST.",
+    why: "En v1.6.0 (primera versión estable) incorpora FPS `avg/p5/min` (separa menús de combate), cadena completa de disparadores térmicos (`TempBat>Skin`), persistencia de `debug.hwui.use_buffer_age` al reiniciar, medición real `dt`, fix `mksh` para reglas con `|` y prioridad de emergencias térmicas sobre `LOW_BAT`.",
     safe: "Cero debloat: no desactiva apps ni servicios de XOS. Todo cambio usa respaldos en markers y se revierte al salir o desinstalar."
+  },
+  powerCpu: {
+    title: "Potencia Real (W/mA), Relojes CPU y Banderas XOS",
+    what: "Lee en solo lectura `/sys/class/power_supply/battery/current_now` (fallback a `current_avg`, signo negativo = descarga neta, positivo = carga, ~0W = Bypass), `scaling_cur_freq` de cpu0/cpu4/cpu7 y las banderas nativas `os_bypass_status`, `tran_high_temperature_limit_refresh_rate` y `transsion_game_mode`.",
+    why: "Te permite ver cuántos Watts consume cada juego en tiempo real, comprobar si XOS recortó los Hz por calor ([XOS-RR-CAP]), verificar Bypass real y detectar caídas de relojes del Dimensity 8350.",
+    safe: "Lectura 100% pasiva sin Root (`uid=2000`). No escribe ningún nodo de kernel ni toca XArena."
   },
   themesDoc: {
     title: "Temas Visuales Cyberpunk (11 estilos)",
@@ -1612,16 +1634,16 @@ const MANUAL_ITEMS = [
     b: "Al iniciar Android (`service.sh`) espera al boot, recupera cualquier override previo de tasa de refresco si hubo un apagón inesperado, desactiva logs y trazas de depuración (`atrace`, `skia_tracing`, `perfetto`, `egl.trace`, `looper_stats`, `enable_diskstats_logging`) y aplica `stringslog` (trazas seguras en librerías MT6897/Mali). Nunca congela, desinstala ni desactiva apps o servicios de XOS/XArena/Bypass/GT Triggers."
   },
   {
-    t: "2. THERMAL_SAFE Independiente por Juego (v1.5.2-beta)",
-    b: "En [02] T-SAFE defines tu plantilla Global por defecto. Además, en [03] JUEGOS cada juego activo tiene su propio botón `[T-SAFE]` donde puedes elegir sensibilidad (`CONSERVADOR/ESTANDAR/GAMING`), Hz térmicos, prioridad sobre Hz del juego, UI-CPU %, ADPF, Uncap y Trim solo para ese juego (`game_ts_rules.conf`). Si no creas regla para un juego, hereda la Global automáticamente."
+    t: "2. THERMAL_SAFE Independiente por Juego y Curva GPU+SoC (v1.6.0)",
+    b: "En [02] T-SAFE defines tu plantilla Global por defecto. Además, en [03] JUEGOS cada juego activo tiene su propio botón `[T-SAFE]` (`game_ts_rules.conf`). Las emergencias térmicas (`EmergBat`, `EmergSkin`, `EmergSoC`) tienen prioridad sobre `LOW_BAT`, y la histéresis de salida evalúa `GPU` junto con SoC, Skin y Batería."
   },
   {
-    t: "3. Máquina térmica calibrada Dimensity 8350 + Etiquetas Claras",
-    b: "Calibrada con los límites reales de tu GT 30 Pro (`SOC 85/90/100°C`, `SKIN 44/52°C`, `BAT 50°C`). En AUTO arranca en ESPORTS (68%), baja a SUSTAINED (60%) solo si el calor persiste 24s seguidos, y al entrar en THERMAL_SAFE muestra en la notificación el motivo exacto sin confusión: `[Por:TempBat]` (temperatura de batería), `[Por:Skin]` (chasis), `[Por:SoC]`, `[Por:GPU]` o `[Por:BatBaja]` (<=15%)."
+    t: "3. Potencia Real (W/mA), Relojes CPU y Banderas XOS",
+    b: "Sin Root (`uid=2000`), el GT 30 Pro expone el consumo instantáneo (`current_now`, `-W` = drenando, `+W` = cargando, `0.0W` = Bypass), las frecuencias en vivo de los 3 clústeres (`L/B/P MHz`) y las banderas pasivas `os_bypass_status`, `tran_high_temperature_limit_refresh_rate` (`[XOS-RR-CAP]`) y `transsion_game_mode` (`XArena`). Nota: el cooling device `devfreq-13000000.mali` suele reportar `0/64` en XOS 16.3.0 y se muestra como telemetría pasiva."
   },
   {
-    t: "4. Telemetría real de FPS (SurfaceFlinger) e Historial enriquecido",
-    b: "Lee los timestamps reales de cuadros presentados desde `dumpsys SurfaceFlinger --latency` (shell puro, 0 MB extra de RAM) para mostrarte FPS reales en vivo. Al cerrar cada partida registra en el historial: tiempo en cada modo (`E/S/TS`), si usó perfil T-SAFE `GLOBAL` o `GAME`, motivo exacto (`trig=TempBat|Skin|...`), rango de Hz y FPS promedio/mínimo (`fps=avg/min`)."
+    t: "4. Telemetría real de FPS (BLAST, avg/p5/min) e Historial completo",
+    b: "Prioriza las capas `(BLAST)` y `SurfaceView` en `dumpsys SurfaceFlinger --latency`. Al cerrar cada partida registra tiempos exactos por delta real `dt` (`E/S/TS`), perfil T-SAFE, cadena completa de disparadores (`trig=TempBat>Skin`), rango de Hz, FPS `avg/p5:X/min:Y` (separa menús/cargas del combate real), consumo medio en Watts (`pwr=BAT(-4.6W)`) y `xos_cap=1`."
   },
   {
     t: "5. ¿Cuál es el valor real de fábrica de UI-CPU HWUI y qué hace?",
@@ -1823,7 +1845,8 @@ function parseBridgeResult(raw) {
   return { code: 0, stdout: String(raw || ""), stderr: "" };
 }
 
-function execShell(cmd) {
+function execShell(cmd, timeoutMs) {
+  const limitMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : 8000;
   return new Promise((resolve) => {
     const hasKsu = (typeof ksu !== "undefined" && ksu && typeof ksu.exec === "function");
     const hasAx = (typeof Axeron !== "undefined" && Axeron && typeof Axeron.exec === "function");
@@ -1839,9 +1862,14 @@ function execShell(cmd) {
 
     const cbName = "__cp_cb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
     let settled = false;
+    let timerId = null;
     const finish = (res) => {
       if (settled) return;
       settled = true;
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
       try { delete window[cbName]; } catch (_) {}
       resolve(res);
     };
@@ -1858,18 +1886,11 @@ function execShell(cmd) {
         ret.then((r) => finish(parseBridgeResult(r)))
            .catch((e) => finish({ code: -1, stdout: "", stderr: String(e) }));
       } else {
-        setTimeout(() => {
+        timerId = setTimeout(() => {
           if (!settled) {
-            try {
-              const r1 = bridge.exec(cmd);
-              if (r1 !== undefined) {
-                finish(parseBridgeResult(r1));
-                return;
-              }
-            } catch (_) {}
-            finish({ code: -1, stdout: "", stderr: "Bridge callback timeout" });
+            finish({ code: -1, stdout: "", stderr: "Bridge callback timeout (" + Math.round(limitMs / 1000) + "s)" });
           }
-        }, 4000);
+        }, limitMs);
       }
     } catch (_) {
       try {
@@ -2090,7 +2111,26 @@ function openGameTsModal(pkg, friendly) {
   document.getElementById("gtsTrimSel").value = defTrim;
   document.getElementById("gtsResetBtn").style.display = isCustom ? "inline-block" : "none";
   updateGtsSensInfo();
+  updateGtsRrHint();
   document.getElementById("gameTsModal").classList.add("open");
+}
+
+function updateGtsRrHint() {
+  const warn = document.getElementById("gtsRrWarn");
+  if (!warn) return;
+  const rr = document.getElementById("gtsRrSel").value;
+  const ovrr = document.getElementById("gtsOvrrSel").value;
+  const gameRule = gameRulesMap[editingTsPkg];
+  const fixedGameRr = gameRule && gameRule.rr && gameRule.rr !== "off" ? gameRule.rr : "";
+  if (rr === "off") {
+    warn.style.display = "block";
+    warn.textContent = "[i] Con Hz en 'Sistema (No tocar)', THERMAL_SAFE NO bajará la tasa de refresco al calentarse (solo ajustará UI-CPU, ADPF y Trim).";
+  } else if (fixedGameRr && ovrr === "0") {
+    warn.style.display = "block";
+    warn.textContent = "[i] Este juego fijó " + fixedGameRr + " Hz. Con 'Mantener Hz juego', T-SAFE no los bajará a " + rr + " Hz al calentarse. Elige 'Bajar con T-SAFE' si quieres enfriarlo.";
+  } else {
+    warn.style.display = "none";
+  }
 }
 
 function closeGameTsModal() {
@@ -2249,6 +2289,34 @@ async function refreshStatus() {
   const fpsPart = liveFps > 0 ? " | " + liveFps + " FPS" : "";
   document.getElementById("stHwui").textContent = hwui + "%" + fpsPart + " | SF:" + sfState + " | " + gCnt + "J" + (xCnt > 0 ? "(" + xCnt + "XA)" : "");
   document.getElementById("stGame").textContent = gNow;
+
+  const pwrW = kv.live_pwr_w || kv.pwr_w || "--";
+  const pwrMa = kv.live_pwr_ma || kv.pwr_ma || "0";
+  const xosRrCap = (kv.live_xos_rr_cap === "1" || kv.xos_rr_cap === "1");
+  const xosByp = (kv.live_xos_bypass === "1" || kv.xos_bypass === "1");
+  const xosGm = (kv.live_xos_game_mode === "1" || kv.xos_game_mode === "1");
+  const xosEsp = (kv.live_xos_esports === "1" || kv.xos_esports === "1");
+  const xosTags = [];
+  if (xosByp) xosTags.push("BYPASS");
+  if (xosEsp) xosTags.push("XA:ESP");
+  else if (xosGm) xosTags.push("XA:ON");
+  if (xosRrCap) xosTags.push("[XOS-RR-CAP]");
+  const pwrEl = document.getElementById("stPower");
+  if (pwrEl) {
+    const pwrTxt = pwrW !== "--" ? (pwrW + " (" + pwrMa + "mA)") : pwr;
+    pwrEl.textContent = pwrTxt + (xosTags.length ? " | " + xosTags.join(" ") : "");
+    pwrEl.className = xosRrCap ? "stat-val warn" : "stat-val";
+  }
+
+  const cpuL = parseInt(kv.live_cpu_l_mhz || kv.cpu_l_mhz || "0", 10);
+  const cpuB = parseInt(kv.live_cpu_b_mhz || kv.cpu_b_mhz || "0", 10);
+  const cpuP = parseInt(kv.live_cpu_p_mhz || kv.cpu_p_mhz || "0", 10);
+  const cpuEl = document.getElementById("stCpuClk");
+  if (cpuEl) {
+    cpuEl.textContent = (cpuL || cpuB || cpuP)
+      ? ("L:" + cpuL + " · B:" + cpuB + " · P:" + cpuP + " MHz")
+      : "--";
+  }
   document.getElementById("ctrlHint").textContent = ctrl === "AUTO" ? "AUTO (" + effSens + (effSrc === "GAME" ? "·Juego" : "") + ")" : "LOCK:" + prof;
   document.getElementById("hudLabel").textContent = hud;
   updateHudHint(hud, kv.termux_api === "1");
@@ -2342,7 +2410,7 @@ async function openSilenceChannel() {
 
 async function loadApps() {
   logTerm("> Cargando apps instaladas, lista XArena y reglas por juego...");
-  const res = await execShell(CTL + " apps");
+  const res = await execShell(CTL + " apps", 20000);
   if (res.code !== 0 && !res.stdout) {
     logTerm("Error cargando apps: " + res.stderr, true);
     return;
@@ -2615,7 +2683,7 @@ async function toggleGame(pkg, add) {
 
 async function syncXArena() {
   logTerm("> Re-escaneando juegos, XArena y etiquetas...");
-  const res = await execShell(CTL + " rescan");
+  const res = await execShell(CTL + " rescan", 25000);
   const out = res.stdout.trim() || res.stderr || "Done.";
   logTerm(out);
   await loadApps();
@@ -2625,19 +2693,27 @@ async function syncXArena() {
 
 async function compileGames() {
   logTerm("> Optimizando ART speed-profile (solo juegos pendientes)...");
-  const res = await execShell(CTL + " art_boost");
+  const res = await execShell(CTL + " art_boost", 90000);
   const out = res.stdout.trim() || res.stderr || "Done.";
   logTerm(out);
   await refreshStatus();
   notifyChange("artBoostNow", out);
 }
 
-async function restartDaemon() {
-  logTerm("> Recargando / comprobando demonio...");
-  const res = await execShell(CTL + " restart");
+async function reloadDaemon() {
+  logTerm("> Recargando configuración en caliente...");
+  const res = await execShell(CTL + " reload");
   const out = res.stdout.trim() || res.stderr || "Done.";
   logTerm(out);
   setTimeout(refreshStatus, 800);
+}
+
+async function restartDaemon() {
+  logTerm("> Reiniciando proceso del demonio service.sh...");
+  const res = await execShell(CTL + " restart");
+  const out = res.stdout.trim() || res.stderr || "Done.";
+  logTerm(out);
+  setTimeout(refreshStatus, 1800);
 }
 
 async function loadSessionLog() {

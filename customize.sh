@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — customize.sh (v1.5.2-beta)
+# GT 30 PRO CYBER PRIME — customize.sh (v1.6.0)
 # Author: CYBERxEVO
 # Target: Infinix GT 30 Pro (X6873 / MT6897) — Android 16 / XOS 16.3.0
 # Strict Policy: ZERO app/service disabling, ZERO UX feature removal.
@@ -123,7 +123,7 @@ rm -f "$STATE_DIR/thermal_map.conf"
 
 if [ ! -f "$CONFIG_FILE" ]; then
 cat <<'EOF' > "$CONFIG_FILE"
-# GT 30 PRO CYBER PRIME v1.5.2-beta — Configuration
+# GT 30 PRO CYBER PRIME v1.6.0 — Configuration
 # Author: CYBERxEVO
 CONTROL_MODE=AUTO
 PROFILE_MODE=BALANCED
@@ -174,12 +174,12 @@ fi
 chmod 644 "$CONFIG_FILE"
 
 [ -f "$STATE_DIR/game_rules.conf" ] || {
-    printf '# Per-game rules (v1.5.2): pkg|class|fps|down|rr|uncap|aot\n' > "$STATE_DIR/game_rules.conf"
+    printf '# Per-game rules (v1.6.0): pkg|class|fps|down|rr|uncap|aot\n' > "$STATE_DIR/game_rules.conf"
     chmod 644 "$STATE_DIR/game_rules.conf"
 }
 
 [ -f "$STATE_DIR/game_ts_rules.conf" ] || {
-    printf '# Per-game THERMAL_SAFE overrides (v1.5.2): pkg|sens|rr|hwui|hint|sf_adpf|keep_uncap|override_rr|trim\n' > "$STATE_DIR/game_ts_rules.conf"
+    printf '# Per-game THERMAL_SAFE overrides (v1.6.0): pkg|sens|rr|hwui|hint|sf_adpf|keep_uncap|override_rr|trim\n' > "$STATE_DIR/game_ts_rules.conf"
     chmod 644 "$STATE_DIR/game_ts_rules.conf"
 }
 
@@ -204,7 +204,7 @@ fi
 
 if [ ! -f "$USER_SD_GAMES" ] && [ -d "/storage/emulated/0/Download" ]; then
 cat <<'EOF' > "$USER_SD_GAMES" 2>/dev/null
-# GT 30 PRO CYBER PRIME v1.5.2-beta — Lista Manual de Juegos (CYBERxEVO)
+# GT 30 PRO CYBER PRIME v1.6.0 — Lista Manual de Juegos (CYBERxEVO)
 # Agrega un nombre de paquete por linea (ejemplo: com.miHoYo.GenshinImpact)
 # Se sincroniza automaticamente al pulsar Action, Rescan en WebUI o reiniciar.
 EOF
@@ -258,12 +258,13 @@ _install_safe_hygiene() {
     _set_setting_backed_up global activity_starts_logging_enabled 0
     _set_setting_backed_up global foreground_service_starts_logging_enabled 0
 
-    _prop_exists debug.hwui.use_buffer_age && setprop debug.hwui.use_buffer_age true >/dev/null 2>&1
+    _backup_prop_once debug.hwui.use_buffer_age
     _backup_prop_once debug.hwui.use_hint_manager
     _backup_prop_once debug.hwui.target_cpu_time_percent
     _backup_prop_once debug.sf.enable_adpf_cpu_hint
     _backup_prop_once debug.graphics.game_default_frame_rate.disabled
 
+    _prop_exists debug.hwui.use_buffer_age && setprop debug.hwui.use_buffer_age true >/dev/null 2>&1
     _prop_exists debug.hwui.use_hint_manager && setprop debug.hwui.use_hint_manager true >/dev/null 2>&1
     setprop debug.sf.enable_adpf_cpu_hint true >/dev/null 2>&1
 
@@ -284,7 +285,7 @@ chmod 755 "$MODDIR/service.sh" "$MODDIR/uninstall.sh" "$MODDIR/action.sh" "$MODD
 
 print_msg ""
 print_msg "===================================================="
-print_msg " GT 30 PRO CYBER PRIME v1.5.2-beta installed!"
-print_msg " Per-Game THERMAL_SAFE + 11 Cyberpunk UI Themes "
+print_msg " GT 30 PRO CYBER PRIME v1.6.0 installed!         "
+print_msg " FPS p5 + Trigger Chain + Real Watts + T-SAFE    "
 print_msg "===================================================="
 print_msg ""

@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — action.sh (v1.5.2-beta)
+# GT 30 PRO CYBER PRIME — action.sh (v1.6.0)
 # Author: CYBERxEVO
 # Uses shared cyber_ctl.sh + Per-Game T-SAFE + Calibrated ThermalHAL + Live FPS + XArena sync.
 
@@ -52,6 +52,7 @@ _probe_gamemanager_api
 _read_thermal_hal
 _read_battery_info
 _read_live_rr
+_read_cpu_clocks
 T_TAG=$(_hal_tag "$HAL_TSTAT" "$HAL_SRC")
 T_LBL=$(_thermal_label "$HAL_TSTAT")
 BAT_STR="$((BAT_TEMP_DC / 10)).$((BAT_TEMP_DC % 10)) C"
@@ -84,9 +85,11 @@ printf '  [>] Panel / FPS : %s Hz (tran_refresh=%s) | FPS:%s\n' "${LIVE_SF_HZ:-0
 printf '  [>] GameManager : %s\n' "$GM_STR"
 printf '  [>] SoC / CPU   : %s / %s\n' "$SOC_STR" "$CPU_STR"
 printf '  [>] GPU / Skin  : %s / %s (Mali: %s/%s)\n' "$GPU_STR" "$SKIN_STR" "$MALI_THROTTLE" "$CD_MALI_MAX"
-printf '  [>] Bat / Board : %s / %s | %s (%s%%)\n' "$BAT_STR" "$BRD_STR" "$PWR_MODE" "$BAT_LEVEL"
+printf '  [>] Bat / Board : %s / %s | %s (%s%% | %s / %smA)\n' "$BAT_STR" "$BRD_STR" "$PWR_MODE" "$BAT_LEVEL" "${PWR_W_STR:---}" "${PWR_MA:-0}"
+printf '  [>] CPU Clocks  : L:%sMHz B:%sMHz P:%sMHz\n' "${CPU_L_MHZ:-0}" "${CPU_B_MHZ:-0}" "${CPU_P_MHZ:-0}"
+printf '  [>] XOS Flags   : XArena=%s Esports=%s Bypass=%s RR-Cap=%s\n' "${XOS_GAME_MODE:-0}" "${XOS_ESPORTS:-0}" "${XOS_BYPASS:-0}" "${XOS_RR_CAP:-0}"
 printf '  [>] HAL Status  : %s (%s)\n' "$T_TAG" "$T_LBL"
 printf '  [>] Active Games: %s (XArena: %s)\n' "${GCOUNT:-0}" "${XCOUNT:-0}"
 printf '====================================================\n'
 
-cmd activity start -a AxManager.TOAST -e text "CYBER PRIME v1.5.2-beta -> $NEXT_LABEL" >/dev/null 2>&1
+cmd activity start -a AxManager.TOAST -e text "CYBER PRIME v1.6.0 -> $NEXT_LABEL" >/dev/null 2>&1

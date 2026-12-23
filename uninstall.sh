@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — uninstall.sh (v1.5.2-beta)
+# GT 30 PRO CYBER PRIME — uninstall.sh (v1.6.0)
 # Author: CYBERxEVO
 # Full marker-based rollback. Zero app/service removals.
 
@@ -64,7 +64,7 @@ if [ -d "$MARKER_DIR" ]; then
     done
 fi
 
-if cmd game --help >/dev/null 2>&1; then
+if cmd game help 2>&1 | grep -qi 'Game manager'; then
     for f in "$TOUCHED_INTERV" "$TOUCHED_TEMP_INTERV"; do
         if [ -f "$f" ]; then
             while IFS= read -r pkg; do
@@ -99,4 +99,4 @@ fi
 
 rm -rf "$STATE_DIR"
 
-_toast "v1.5.2-beta uninstalled cleanly. Reboot recommended."
+_toast "v1.6.0 uninstalled cleanly. Reboot recommended."

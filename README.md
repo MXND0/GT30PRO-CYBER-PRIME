@@ -1,8 +1,8 @@
-# GT 30 PRO CYBER PRIME (`v1.5.2-beta`)
+# GT 30 PRO CYBER PRIME (`v1.6.0`)
 
 > **Optimizador térmico, de tasa de refresco, ADPF y telemetría real para Infinix GT 30 Pro (`X6873` / MediaTek `MT6897` Dimensity 8350 / Mali-G615 MC6) en Android 16 / XOS 16.3.0 — diseñado para AxManager (Non-Root `uid=2000`) con compatibilidad opcional para Root (`uid=0`).**
 
-![Version](https://img.shields.io/badge/version-v1.5.2--beta-ff1744?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-v1.6.0-00ff66?style=for-the-badge)
 ![Target](https://img.shields.io/badge/target-Infinix%20GT%2030%20Pro%20(MT6897)-00ff66?style=for-the-badge)
 ![Android](https://img.shields.io/badge/OS-Android%2016%20%2F%20XOS%2016.3.0-29e6ff?style=for-the-badge)
 ![Mode](https://img.shields.io/badge/mode-Non--Root%20AxManager%20%7C%20Zero--Debloat-ffb300?style=for-the-badge)
@@ -48,19 +48,29 @@ Sin embargo, **dentro de esos límites existen palancas reales y verificadas en 
 
 ---
 
-## Características destacadas de `v1.5.2-beta`
+## Novedades y correcciones de `v1.6.0` (Estable)
 
-- **Configuración `THERMAL_SAFE` independiente por cada juego (`[03] JUEGOS`):** toca `[T-SAFE:Global]` en cualquier título activo para asignarle su propia sensibilidad (`CONSERVADOR / ESTANDAR / GAMING`), Hz térmicos, prioridad frente a los Hz del juego (`Mantener Hz juego` vs `Bajar con T-SAFE`), `UI-CPU %`, ADPF, Uncap y Trim RAM.
-- **11 Temas Cyberpunk integrados:** tema base **CYBER PRIME** + **10 estilos Cyberpunk** (*Night City 2077, Edgerunner, Netrunner Ice, Arasaka Corp, Synthwave 84, Biohazard, Phantom Gold, Ghost Shell, Militech Ops, CRT Hacker*) con cambio instantáneo desde el botón `TEMA` en cabecera o desde `[04] MANUAL`.
-- **Etiquetas claras de disparo térmico:** tanto en la notificación/HUD como en el historial se indica exactamente qué disparó `THERMAL_SAFE` (`[Por:TempBat]`, `[Por:Skin]`, `[Por:SoC]`, `[Por:GPU]`, `[Por:BatBaja]`) sin confundirse con modos de ahorro de batería.
-- **Interfaz 100% explicada:** botones `[?]` en cada ajuste, ventanas emergentes explicativas opcionales, barra visible de cambios sin guardar en `[02] T-SAFE` y acordeón de manual técnico integrado.
-- **Historial térmico enriquecido:** registra duración por modo (`E:Xm S:Ym TS:Zm`), perfil usado (`ts=GAME(...)` o `ts=GLOBAL(...)`), disparador (`trig=...`), rango de Hz (`hz=120->90`) y FPS reales (`fps=avg/min`).
+Primera versión oficial estable tras el ciclo beta (`v1.5.0-beta` → `v1.5.3-beta-fix`):
+
+- **FPS reales `avg/p5/min` (sin contaminación de menús):** guarda muestras por sesión y reporta `fps=avg/p5:X/min:Y` (percentil 5 calculado sobre muestras de juego `>= 15 fps`), manteniendo también el mínimo absoluto.
+- **Trazabilidad completa de disparadores térmicos:** el historial registra la cadena ordenada y deduplicada de motivos que activaron `THERMAL_SAFE` (ej. `trig=TempBat>Skin>EmergBat`) en lugar de solo el último.
+- **Persistencia verificada de `debug.hwui.use_buffer_age`:** verificado escribible en XOS 16.3.0 (`u:object_r:debug_prop:s0`, `rc=0`). Ahora `service.sh` lo reaplica de forma rastreada tras cada reinicio (`_set_debug_prop_tracked`) y `uninstall.sh` lo revierte limpiamente.
+- **Aviso contextual en `[T-SAFE]` por juego:** informa claramente si elegiste `Sistema (No tocar)` o `Mantener Hz juego` teniendo Hz fijos, evitando que el usuario piense que `THERMAL_SAFE` está fallando si no baja los Hz.
+- **Hallazgo documentado sobre `devfreq-13000000.mali`:** verificado en XOS 16.3.0 (`uid=2000`) que `/sys/class/thermal/` y `/sys/class/devfreq/13000000.mali/*` no son legibles y el HAL reporta `mValue=0` incluso a `92.8°C GPU`; se mantiene como telemetría pasiva sin depender de él.
+- **Incluye todas las correcciones de `v1.5.3-beta-fix`:** parser `IFS='|' read -r` seguro para `mksh`/`busybox sh`, prioridad de emergencias térmicas (`EMERG_*`) antes de `LOW_BAT`, tiempo real (`dt`) en `E/S/TS` y redondeo unificado, `cmd game help` (Android 16), potencia instantánea (`current_now`) con muestreo único (`avg_w`), preservación de `busybox sh` en `restart` y empaquetado LF-safe (`.gitattributes` + `scripts/build_zip.sh`).
+
+### Capacidades base consolidadas
+- **Potencia real (`W/mA/mV`), relojes CPU (`L/B/P MHz`) y banderas XOS** (`Bypass`, `XOS-RR-CAP`, `XArena`, `Esports`).
+- **FPS reales con prioridad `(BLAST)` + histéresis de GPU.**
+- **`THERMAL_SAFE` independiente por cada juego (`[03] JUEGOS`).**
+- **11 Temas Cyberpunk integrados** y badge **`STABLE`** en la cabecera.
+- **Interfaz 100% explicada** con `[?]`, `[RECARGAR CONFIG]` vs `[REINICIAR DAEMON]` y barra de cambios sin guardar en `[02] T-SAFE`.
 
 ---
 
 ## Instalación (AxManager / KernelSU / Magisk)
 
-1. Descarga el archivo **`GT30PRO-CYBER-PRIME-v1.5.2-beta.zip`** desde la sección **[Releases](../../releases)** de este repositorio.
+1. Descarga el archivo **`GT30PRO-CYBER-PRIME-v1.6.0.zip`** desde la sección **[Releases](../../releases)** de este repositorio.
 2. Abre **AxManager** (o tu gestor de módulos compatible con WebUI).
 3. Instala el `.zip` y reinicia el dispositivo (o pulsa **Action** / reinicia el servicio).
 4. Abre la **WebUI** del plugin desde AxManager:
@@ -77,7 +87,7 @@ Al desinstalar desde AxManager, [uninstall.sh](uninstall.sh) detiene el demonio,
 
 ```text
 GT30PRO-CYBER-PRIME/
-├── module.prop                  # Metadatos del plugin (v1.5.2-beta / versionCode=11)
+├── module.prop                  # Metadatos del plugin (v1.6.0 / versionCode=13)
 ├── customize.sh                 # Instalador, detección MT6897, respaldos y stringslog seguro
 ├── service.sh                   # Demonio principal, HUD, FPS en vivo, AotWorker e historial
 ├── cyber_lib.sh                 # Motor térmico calibrado, reglas por juego y helpers AIDL 3
@@ -98,7 +108,7 @@ GT30PRO-CYBER-PRIME/
 ```sh
 sh scripts/build_zip.sh
 ```
-Generará `dist/GT30PRO-CYBER-PRIME-v1.5.2-beta.zip` únicamente con los 9 archivos necesarios del módulo.
+Generará `dist/GT30PRO-CYBER-PRIME-v1.6.0.zip` únicamente con los 9 archivos necesarios del módulo (en formato LF).
 
 ---
 

@@ -1,10 +1,10 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — service.sh (v1.5.2-beta)
+# GT 30 PRO CYBER PRIME — service.sh (v1.6.0)
 # Author: CYBERxEVO
 # Target: Infinix GT 30 Pro (X6873 / MT6897 / Mali-G615 MC6) — Android 16 / XOS 16.3.0
-# Features: Per-Game Independent THERMAL_SAFE Overrides, Clear Thermal Trigger Labels,
-#           Calibrated Dimensity 8350 Curves (24s anti-spike), Live SurfaceFlinger FPS,
-#           Enriched Session Logs, ADPF CPU + SF Hint, Reversible Refresh Rate & Safe ART.
+# Features: Real Battery Power (W/mA), Live CPU Clocks, XOS Bypass & RR-Cap Telemetry,
+#           Per-Game Independent THERMAL_SAFE Overrides, GPU+SoC Hysteresis,
+#           BLAST-Prioritized Live SurfaceFlinger FPS, Enriched Session Logs & Safe ART.
 
 MODDIR="${0%/*}"
 STATE_DIR="/data/local/tmp/cyber_prime"
@@ -52,6 +52,8 @@ SESSION_MAX_HAL_STAT=0
 SESSION_MAX_HAL_SRC="NONE"
 SESSION_GUARD_HITS=0
 SESSION_LAST_TRIGGER="NONE"
+SESSION_TRIGGERS=""
+FPS_SAMPLES_FILE="$STATE_DIR/.fps_samples.tmp"
 TIME_ESPORTS_S=0
 TIME_SUST_S=0
 TIME_TSAFE_S=0
@@ -60,6 +62,9 @@ SESSION_FPS_CNT=0
 SESSION_MIN_FPS=0
 SESSION_HZ_START=0
 SESSION_HZ_MIN=0
+SESSION_PWR_SUM_MW=0
+SESSION_PWR_CNT=0
+SESSION_XOS_RRCAP=0
 SCREEN_OFF_SECS=0
 LAST_AOT_SCAN_TS=0
 
@@ -105,11 +110,13 @@ _cancel_live_hud() {
     fi
 }
 
-# ── Wait for boot completion ───────────────────────────────────
-until [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ]; do
-    sleep 2
-done
-sleep 6
+# ── Wait for boot completion (skip delay on live restart) ──────
+if [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ]; then
+    until [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ]; do
+        sleep 2
+    done
+    sleep 6
+fi
 
 _load_config() {
     _load_config_shared
@@ -158,6 +165,7 @@ _boot_hygiene() {
     {
         [ "$KEEP_ADPF_ENABLED" = "1" ] && _set_debug_prop_tracked debug.hwui.use_hint_manager true
         [ "$ENABLE_SF_ADPF_HINT" = "1" ] && _set_debug_prop_tracked debug.sf.enable_adpf_cpu_hint true
+        _set_debug_prop_tracked debug.hwui.use_buffer_age true
         setprop debug.atrace.tags.enableflags 0
         setprop debug.renderengine.skia_tracing_enabled false
         setprop debug.renderengine.skia_use_perfetto_track_events false
@@ -275,6 +283,15 @@ _record_session_peaks() {
     elif [ "$HAL_TSTAT" -eq "$SESSION_MAX_HAL_STAT" ] && [ "$HAL_TSTAT" -gt 0 ] && [ "$HAL_SRC" = "SKIN" ]; then
         SESSION_MAX_HAL_SRC="SKIN"
     fi
+
+    [ "${XOS_RR_CAP:-0}" = "1" ] && SESSION_XOS_RRCAP=1
+}
+
+_record_session_power() {
+    if [ "${PWR_W_STR:---}" != "--" ]; then
+        SESSION_PWR_SUM_MW=$((SESSION_PWR_SUM_MW + PWR_MW))
+        SESSION_PWR_CNT=$((SESSION_PWR_CNT + 1))
+    fi
 }
 
 # ── Track live SurfaceFlinger Hz & real rendered FPS ───────────
@@ -295,6 +312,24 @@ _record_session_hz() {
     fi
 }
 
+_add_session_trigger() {
+    local code="$1" pretty count
+    [ -n "$code" ] && [ "$code" != "NONE" ] && [ "$code" != "COOLING" ] || return 0
+    SESSION_LAST_TRIGGER="$code"
+    pretty=$(_trigger_pretty "$code")
+    [ -n "$pretty" ] && [ "$pretty" != "NONE" ] || return 0
+    case ">$SESSION_TRIGGERS>" in
+        *">$pretty>"*) return 0 ;;
+    esac
+    if [ -z "$SESSION_TRIGGERS" ]; then
+        SESSION_TRIGGERS="$pretty"
+    else
+        count=$(printf '%s' "$SESSION_TRIGGERS" | awk -F'>' '{print NF}')
+        [ "${count:-0}" -ge 6 ] && return 0
+        SESSION_TRIGGERS="${SESSION_TRIGGERS}>${pretty}"
+    fi
+}
+
 _record_session_fps() {
     [ "$ENABLE_LIVE_FPS" = "1" ] || { LIVE_FPS="0"; return 0; }
     [ -n "$CURRENT_GAME" ] || return 0
@@ -303,6 +338,7 @@ _record_session_fps() {
     if [ "$LIVE_FPS" -ge 5 ]; then
         SESSION_FPS_SUM=$((SESSION_FPS_SUM + LIVE_FPS))
         SESSION_FPS_CNT=$((SESSION_FPS_CNT + 1))
+        printf '%s\n' "$LIVE_FPS" >> "$FPS_SAMPLES_FILE" 2>/dev/null
         if [ "$SESSION_MIN_FPS" -eq 0 ] || [ "$LIVE_FPS" -lt "$SESSION_MIN_FPS" ]; then
             SESSION_MIN_FPS="$LIVE_FPS"
         fi
@@ -324,7 +360,7 @@ _post_live_game_hud() {
     fi
     _read_live_rr
 
-    local bat_fmt soc_fmt gpu_fmt skin_fmt hal_fmt rr_part fps_part trig_part trig_pretty ts_tag uncap_part cap_part now_ts elapsed_m game_title body
+    local bat_fmt soc_fmt gpu_fmt skin_fmt hal_fmt rr_part fps_part trig_part trig_pretty ts_tag uncap_part cap_part pwr_w_part xos_cap_part now_ts elapsed_m game_title body
     bat_fmt="$((BAT_TEMP_DC / 10)).$((BAT_TEMP_DC % 10))C"
     soc_fmt="$((SOC_TEMP_DC / 10)).$((SOC_TEMP_DC % 10))C"
     gpu_fmt="$((GPU_TEMP_DC / 10)).$((GPU_TEMP_DC % 10))C"
@@ -338,6 +374,12 @@ _post_live_game_hud() {
             trig_part=" [Por:${trig_pretty}]"
         fi
     fi
+
+    xos_cap_part=""
+    [ "${XOS_RR_CAP:-0}" = "1" ] && xos_cap_part=" [XOS-RR-CAP]"
+
+    pwr_w_part=""
+    [ "${PWR_W_STR:---}" != "--" ] && pwr_w_part=" ${PWR_W_STR}"
 
     ts_tag=""
     [ "$EFF_TS_SRC" = "GAME" ] && ts_tag=" | TS:Juego"
@@ -368,10 +410,10 @@ _post_live_game_hud() {
     [ "$elapsed_m" -lt 0 ] && elapsed_m=0
 
     game_title="${CURRENT_GAME_LABEL:-${CURRENT_GAME##*.}}"
-    body=$(printf '%s%s [%s/%s] | SoC:%s GPU:%s\nSkin:%s Bat:%s | HAL:%s Mali:%s\nUI-CPU:%s%%%s%s%s%s%s | %sm | %s %s%%' \
-        "$ACTIVE_MODE" "$trig_part" "$CONTROL_MODE" "$CURRENT_CLASS" "$soc_fmt" "$gpu_fmt" \
+    body=$(printf '%s%s%s [%s/%s] | SoC:%s GPU:%s\nSkin:%s Bat:%s | HAL:%s Mali:%s\nUI-CPU:%s%%%s%s%s%s%s | %sm | %s %s%%%s' \
+        "$ACTIVE_MODE" "$trig_part" "$xos_cap_part" "$CONTROL_MODE" "$CURRENT_CLASS" "$soc_fmt" "$gpu_fmt" \
         "$skin_fmt" "$bat_fmt" "$hal_fmt" "$MALI_THROTTLE" \
-        "$CURRENT_HWUI" "$fps_part" "$rr_part" "$ts_tag" "$uncap_part" "$cap_part" "$elapsed_m" "$PWR_MODE" "$BAT_LEVEL")
+        "$CURRENT_HWUI" "$fps_part" "$rr_part" "$ts_tag" "$uncap_part" "$cap_part" "$elapsed_m" "$PWR_MODE" "$BAT_LEVEL" "$pwr_w_part")
 
     if command -v termux-notification >/dev/null 2>&1; then
         termux-notification \
@@ -379,23 +421,23 @@ _post_live_game_hud() {
             --ongoing \
             --alert-once \
             --priority low \
-            --title "CYBER PRIME v1.5.2b - $game_title" \
+            --title "CYBER PRIME v1.6.0 - $game_title" \
             --content "$body" >/dev/null 2>&1
         return 0
     fi
 
     case "$HUD_MODE" in
         EVENT)
-            [ "$reason" = "event" ] && _notify_shell "$NOTIF_TAG_LIVE" "CYBER PRIME v1.5.2b - $game_title" "$body"
+            [ "$reason" = "event" ] && _notify_shell "$NOTIF_TAG_LIVE" "CYBER PRIME v1.6.0 - $game_title" "$body"
             ;;
         HUD_60S)
-            _notify_shell "$NOTIF_TAG_LIVE" "CYBER PRIME v1.5.2b - $game_title" "$body"
+            _notify_shell "$NOTIF_TAG_LIVE" "CYBER PRIME v1.6.0 - $game_title" "$body"
             ;;
         TOAST_60S)
             if [ "$reason" = "event" ]; then
-                _notify_shell "$NOTIF_TAG_LIVE" "CYBER PRIME v1.5.2b - $game_title" "$body"
+                _notify_shell "$NOTIF_TAG_LIVE" "CYBER PRIME v1.6.0 - $game_title" "$body"
             else
-                _toast "$game_title | $ACTIVE_MODE$trig_part${fps_part} | SoC:$soc_fmt | UI:${CURRENT_HWUI}%${rr_part} | ${elapsed_m}m"
+                _toast "$game_title | $ACTIVE_MODE$trig_part${xos_cap_part}${fps_part} | SoC:$soc_fmt | UI:${CURRENT_HWUI}%${rr_part}${pwr_w_part} | ${elapsed_m}m"
             fi
             ;;
     esac
@@ -480,7 +522,11 @@ _enter_game() {
     SUST_STREAK=0
     GUARD_STREAK=0
     THERMAL_TRIGGER="NONE"
+    SESSION_TRIGGERS=""
+    rm -f "$FPS_SAMPLES_FILE" 2>/dev/null
     SESSION_LAST_TRIGGER="NONE"
+    SESSION_TRIGGERS=""
+    : > "$FPS_SAMPLES_FILE" 2>/dev/null
     LIVE_FPS="0"
     TIME_ESPORTS_S=0
     TIME_SUST_S=0
@@ -490,6 +536,10 @@ _enter_game() {
     SESSION_MIN_FPS=0
     SESSION_HZ_START=0
     SESSION_HZ_MIN=0
+    SESSION_PWR_SUM_MW=0
+    SESSION_PWR_CNT=0
+    SESSION_XOS_RRCAP=0
+    LAST_LOOP_TS="$SESSION_START_TS"
 
     _read_thermal_hal
     _read_battery_info
@@ -511,9 +561,10 @@ _enter_game() {
 
     ACTIVE_MODE="BALANCED"
     _compute_target_game_mode
+    _record_session_power
     if [ "$TARGET_MODE" = "THERMAL_SAFE" ]; then
         SESSION_GUARD_HITS=1
-        [ -n "$THERMAL_TRIGGER" ] && [ "$THERMAL_TRIGGER" != "NONE" ] && SESSION_LAST_TRIGGER="$THERMAL_TRIGGER"
+        _add_session_trigger "$THERMAL_TRIGGER"
         if [ "$EFF_TS_TRIM" = "1" ] && [ "$CURRENT_CLASS" != "EMU" ]; then
             ( _prep_emulator_memory "$pkg" ) &
         fi
@@ -527,12 +578,13 @@ _enter_game() {
 }
 
 _log_session_summary() {
-    local pkg="$1" now_ts dur_m s_bat m_bat m_soc m_gpu m_skin m_hal stamp label
-    local e_dur s_dur ts_dur hz_str fps_str avg_fps trig_p
+    local pkg="$1" now_ts dur_s dur_m s_bat m_bat m_soc m_gpu m_skin m_hal stamp label
+    local e_dur s_dur ts_dur hz_str fps_str avg_fps trig_p pwr_log avg_w cap_log
     now_ts=$(date +%s 2>/dev/null)
     case "$now_ts" in ''|*[!0-9]*) now_ts=$SESSION_START_TS ;; esac
-    dur_m=$(( (now_ts - SESSION_START_TS) / 60 ))
-    [ "$dur_m" -lt 0 ] && dur_m=0
+    dur_s=$((now_ts - SESSION_START_TS))
+    [ "$dur_s" -lt 0 ] && dur_s=0
+    dur_m=$(( (dur_s + 30) / 60 ))
 
     label="${CURRENT_GAME_LABEL:-${pkg##*.}}"
     s_bat="$((SESSION_START_TEMP_DC / 10)).$((SESSION_START_TEMP_DC % 10))C"
@@ -541,7 +593,7 @@ _log_session_summary() {
     m_gpu="$((SESSION_MAX_GPU_DC / 10)).$((SESSION_MAX_GPU_DC % 10))C"
     m_skin="$((SESSION_MAX_SKIN_DC / 10)).$((SESSION_MAX_SKIN_DC % 10))C"
     m_hal=$(_hal_tag "$SESSION_MAX_HAL_STAT" "$SESSION_MAX_HAL_SRC")
-    trig_p=$(_trigger_pretty "${SESSION_LAST_TRIGGER:-NONE}")
+    trig_p="${SESSION_TRIGGERS:-$(_trigger_pretty "${SESSION_LAST_TRIGGER:-NONE}")}"
     stamp=$(date '+%Y-%m-%d %H:%M' 2>/dev/null)
 
     e_dur=$(_fmt_dur_compact "$TIME_ESPORTS_S")
@@ -560,14 +612,47 @@ _log_session_summary() {
     fps_str="--"
     if [ "$SESSION_FPS_CNT" -gt 0 ]; then
         avg_fps=$(( (SESSION_FPS_SUM + SESSION_FPS_CNT / 2) / SESSION_FPS_CNT ))
-        fps_str="${avg_fps}/${SESSION_MIN_FPS}"
+        p5_fps=""
+        if [ -s "$FPS_SAMPLES_FILE" ]; then
+            p5_fps=$(sort -n "$FPS_SAMPLES_FILE" 2>/dev/null | awk '
+                { v = $1 + 0; if (v >= 15) { n++; a[n] = v } }
+                END {
+                    if (n >= 5) {
+                        idx = int(n * 0.05)
+                        if (idx < 1) idx = 1
+                        print a[idx]
+                    }
+                }
+            ')
+        fi
+        if [ -n "$p5_fps" ]; then
+            fps_str="${avg_fps}/p5:${p5_fps}/min:${SESSION_MIN_FPS}"
+        else
+            fps_str="${avg_fps}/${SESSION_MIN_FPS}"
+        fi
     fi
 
-    printf '%s | %s [%s] | %sm | E:%s S:%s TS:%s | bat=%s->%s soc=%s gpu=%s skin=%s hal=%s mali=%s | ts=%s(%s) | trig=%s | hz=%s | fps=%s | guard=%s | pwr=%s\n' \
+    pwr_log="$PWR_MODE"
+    if [ "$SESSION_PWR_CNT" -gt 0 ]; then
+        avg_w=$(awk -v s="$SESSION_PWR_SUM_MW" -v c="$SESSION_PWR_CNT" '
+            BEGIN {
+                w = (s / c) / 1000.0
+                if (w > 0.05)       printf "+%.1fW", w
+                else if (w < -0.05) printf "%.1fW", w
+                else                printf "0.0W"
+            }
+        ')
+        [ -n "$avg_w" ] && pwr_log="${PWR_MODE}(${avg_w})"
+    fi
+
+    cap_log=""
+    [ "${SESSION_XOS_RRCAP:-0}" = "1" ] && cap_log=" | xos_cap=1"
+
+    printf '%s | %s [%s] | %sm | E:%s S:%s TS:%s | bat=%s->%s soc=%s gpu=%s skin=%s hal=%s mali=%s | ts=%s(%s) | trig=%s | hz=%s | fps=%s | guard=%s | pwr=%s%s\n' \
         "${stamp:-now}" "$label" "$CURRENT_CLASS" "$dur_m" \
         "$e_dur" "$s_dur" "$ts_dur" \
         "$s_bat" "$m_bat" "$m_soc" "$m_gpu" "$m_skin" "$m_hal" "$SESSION_MAX_MALI_THR" \
-        "${EFF_TS_SRC:-GLOBAL}" "${EFF_TS_SENS:-ESTANDAR}" "${trig_p:-NONE}" "$hz_str" "$fps_str" "$SESSION_GUARD_HITS" "$PWR_MODE" \
+        "${EFF_TS_SRC:-GLOBAL}" "${EFF_TS_SENS:-ESTANDAR}" "${trig_p:-NONE}" "$hz_str" "$fps_str" "$SESSION_GUARD_HITS" "$pwr_log" "$cap_log" \
         >> "$SESSION_LOG" 2>/dev/null
 
     if [ -f "$SESSION_LOG" ]; then
@@ -587,6 +672,8 @@ _leave_game() {
     SUST_STREAK=0
     GUARD_STREAK=0
     THERMAL_TRIGGER="NONE"
+    SESSION_TRIGGERS=""
+    rm -f "$FPS_SAMPLES_FILE" 2>/dev/null
 
     _cancel_live_hud
 
@@ -616,6 +703,10 @@ _watch_game_session() {
     local fg_tick=0
     local thermal_tick=0
     local notif_tick=0
+    local loop_now dt
+
+    LAST_LOOP_TS=$(date +%s 2>/dev/null)
+    case "$LAST_LOOP_TS" in ''|*[!0-9]*) LAST_LOOP_TS=0 ;; esac
 
     while true; do
         if [ -f "$RELOAD_FLAG" ]; then
@@ -626,8 +717,14 @@ _watch_game_session() {
             CYBER_ONESHOT=1
             _compute_target_game_mode
             CYBER_ONESHOT=0
-            if [ "$TARGET_MODE" = "THERMAL_SAFE" ] && [ -n "$THERMAL_TRIGGER" ] && [ "$THERMAL_TRIGGER" != "NONE" ]; then
-                SESSION_LAST_TRIGGER="$THERMAL_TRIGGER"
+            if [ "$TARGET_MODE" = "THERMAL_SAFE" ]; then
+                if [ "$ACTIVE_MODE" != "THERMAL_SAFE" ]; then
+                    SESSION_GUARD_HITS=$((SESSION_GUARD_HITS + 1))
+                    if [ "$EFF_TS_TRIM" = "1" ]; then
+                        ( _prep_emulator_memory "$game" ) &
+                    fi
+                fi
+                _add_session_trigger "$THERMAL_TRIGGER"
             fi
             _apply_game_mode_state "$TARGET_MODE" "$game"
             _boost_game_pids "$game"
@@ -648,15 +745,26 @@ _watch_game_session() {
 
         pidof -s "$game" >/dev/null 2>&1 || break
 
+        loop_now=$(date +%s 2>/dev/null)
+        case "$loop_now" in ''|*[!0-9]*) loop_now=0 ;; esac
+        if [ "$LAST_LOOP_TS" -gt 0 ] && [ "$loop_now" -ge "$LAST_LOOP_TS" ]; then
+            dt=$((loop_now - LAST_LOOP_TS))
+            [ "$dt" -gt 60 ] && dt="$GAME_CHECK_INTERVAL"
+        else
+            dt="$GAME_CHECK_INTERVAL"
+        fi
+        [ "$dt" -le 0 ] && dt="$GAME_CHECK_INTERVAL"
+        LAST_LOOP_TS="$loop_now"
+
         case "$ACTIVE_MODE" in
-            ESPORTS)      TIME_ESPORTS_S=$((TIME_ESPORTS_S + GAME_CHECK_INTERVAL)) ;;
-            SUSTAINED)    TIME_SUST_S=$((TIME_SUST_S + GAME_CHECK_INTERVAL)) ;;
-            THERMAL_SAFE) TIME_TSAFE_S=$((TIME_TSAFE_S + GAME_CHECK_INTERVAL)) ;;
+            ESPORTS)      TIME_ESPORTS_S=$((TIME_ESPORTS_S + dt)) ;;
+            SUSTAINED)    TIME_SUST_S=$((TIME_SUST_S + dt)) ;;
+            THERMAL_SAFE) TIME_TSAFE_S=$((TIME_TSAFE_S + dt)) ;;
         esac
 
-        fg_tick=$((fg_tick + GAME_CHECK_INTERVAL))
-        thermal_tick=$((thermal_tick + GAME_CHECK_INTERVAL))
-        notif_tick=$((notif_tick + GAME_CHECK_INTERVAL))
+        fg_tick=$((fg_tick + dt))
+        thermal_tick=$((thermal_tick + dt))
+        notif_tick=$((notif_tick + dt))
 
         if [ "$fg_tick" -ge "$FG_VERIFY_INTERVAL" ]; then
             fg_tick=0
@@ -671,12 +779,13 @@ _watch_game_session() {
         if [ "$thermal_tick" -ge 12 ]; then
             thermal_tick=0
             _compute_target_game_mode
+            _record_session_power
             _record_session_fps
             _record_session_hz
             if [ "$TARGET_MODE" != "$ACTIVE_MODE" ]; then
                 if [ "$TARGET_MODE" = "THERMAL_SAFE" ]; then
                     SESSION_GUARD_HITS=$((SESSION_GUARD_HITS + 1))
-                    [ -n "$THERMAL_TRIGGER" ] && [ "$THERMAL_TRIGGER" != "NONE" ] && SESSION_LAST_TRIGGER="$THERMAL_TRIGGER"
+                    _add_session_trigger "$THERMAL_TRIGGER"
                     if [ "$EFF_TS_TRIM" = "1" ]; then
                         ( _prep_emulator_memory "$game" ) &
                     fi
@@ -687,8 +796,8 @@ _watch_game_session() {
                 _post_live_game_hud "event" "skip_read"
                 notif_tick=0
             else
-                if [ "$ACTIVE_MODE" = "THERMAL_SAFE" ] && [ -n "$THERMAL_TRIGGER" ] && [ "$THERMAL_TRIGGER" != "NONE" ] && [ "$THERMAL_TRIGGER" != "COOLING" ]; then
-                    SESSION_LAST_TRIGGER="$THERMAL_TRIGGER"
+                if [ "$ACTIVE_MODE" = "THERMAL_SAFE" ]; then
+                    _add_session_trigger "$THERMAL_TRIGGER"
                 fi
                 _write_status "skip_read"
             fi
@@ -713,7 +822,7 @@ _apply_idle_mode
 _write_aot_status "READY"
 _write_status
 
-_toast "v1.5.2-beta Ready ($CONTROL_MODE | T-SAFE:$TS_SENS | HUD:$HUD_MODE)"
+_toast "v1.6.0 Ready ($CONTROL_MODE | T-SAFE:$TS_SENS | HUD:$HUD_MODE)"
 
 # ── Main idle monitoring loop ──────────────────────────────────
 IDLE_ACCUM=0
