@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>GT 30 PRO CYBER PRIME v1.6.0 — CYBERxEVO</title>
+<title>GT 30 PRO CYBER PRIME v2.0.0 — CYBERxEVO</title>
 <link rel="stylesheet" href="/internal/insets.css">
 <style>
   :root {
@@ -645,10 +645,10 @@
 <span class="ascii-red">##      #   ## ## ##   ## #  </span><span class="ascii-green">//\\</span><span class="ascii-red"> ##    ###  ## ##</span>
 <span class="ascii-red"> ####   #   ####  #### ## ## </span><span class="ascii-green">    </span><span class="ascii-red"> ####   #    ### </span></pre>
   <div class="sub-bar">
-    <span>GT 30 PRO CYBER PRIME v1.6.0 // MT6897</span>
+    <span>GT 30 PRO CYBER PRIME v2.0.0 // RUST</span>
     <span class="title-actions">
       <button id="themeQuickBtn" class="badge badge-theme" onclick="openThemeModal()">TEMA</button>
-      <span class="badge badge-stable">STABLE</span>
+      <span class="badge badge-stable">RUST</span>
       <span id="daemonBadge" class="badge badge-off">● CHECKING</span>
     </span>
   </div>
@@ -770,6 +770,22 @@
     <div id="rootNotice" class="hint-txt">Entorno detectado: comprobando privilegios...</div>
   </div>
 
+  <div class="card amber-accent">
+    <div class="card-title">
+      <span>&gt;_ XOS CPU BOOST (tran_cpupower_mode)</span>
+      <span class="title-actions">
+        <span id="boostLabel" style="color:var(--amber)">OFF</span>
+        <button class="help-btn" onclick="openHelp('xosCpuBoost')">?</button>
+      </span>
+    </div>
+    <div class="pill-row" style="grid-template-columns: repeat(3, 1fr);">
+      <button id="bOFF" class="btn btn-sm" onclick="setCpuBoost('OFF')">OFF (Seguro)</button>
+      <button id="bESPORTS" class="btn btn-sm" onclick="setCpuBoost('ESPORTS')">SOLO ESPORTS</button>
+      <button id="bGAME" class="btn btn-sm amber" onclick="setCpuBoost('GAME')">EN PARTIDA</button>
+    </div>
+    <div class="hint-txt">Verificado en Blood Strike: fija Little en 2.2 GHz (Big ~2.6 GHz, +0.4W). Se apaga solo en T-SAFE, BatBaja o al salir.</div>
+  </div>
+
   <div class="card green-accent">
     <div class="card-title">
       <span>&gt;_ NOTIFICACIÓN / HUD EN JUEGO</span>
@@ -783,6 +799,21 @@
       <button id="hTOAST_60S" class="btn btn-sm" onclick="setHudMode('TOAST_60S')">TOAST 60s</button>
       <button id="hHUD_60S" class="btn btn-sm" onclick="setHudMode('HUD_60S')">HUD 60s</button>
       <button id="hOFF" class="btn btn-sm danger" onclick="setHudMode('OFF')">OFF</button>
+    </div>
+    <div class="cfg-row" style="margin-top:6px;margin-bottom:4px;">
+      <div class="cfg-info">
+        <div class="cfg-name">Fuente de Notificación <button class="help-btn" onclick="openHelp('notifSrc')">?</button></div>
+        <div id="appAliveTxt" class="cfg-desc">Cyber Prime App: comprobando...</div>
+      </div>
+      <div class="cfg-ctrl">
+        <select id="notifSrcSel" class="select-box" onchange="setNotifSrc(this.value)">
+          <option value="AUTO">AUTO (App/Shell)</option>
+          <option value="APP">SOLO APP</option>
+          <option value="SHELL">SOLO SHELL</option>
+          <option value="BOTH">AMBAS</option>
+          <option value="OFF">OFF</option>
+        </select>
+      </div>
     </div>
     <button class="btn btn-sm primary btn-full" onclick="openSilenceChannel()">[SILENCIAR CANAL SHELL EN ANDROID]</button>
     <div id="hudHint" class="hint-txt">EVENT: 1 alerta al entrar + solo si cambia modo térmico.</div>
@@ -1075,7 +1106,7 @@
 <!-- SHARED LIVE CONSOLE -->
 <div class="card" style="margin-bottom:0;">
   <div class="card-title"><span>&gt;_ TERMINAL OUTPUT</span><span id="bridgeTag" style="color:var(--muted)">CYBERxEVO</span></div>
-  <div id="termLog" class="console-box">[BOOT] GT 30 PRO CYBER PRIME v1.6.0 Console Ready.</div>
+  <div id="termLog" class="console-box">[BOOT] GT 30 PRO CYBER PRIME v2.0.0 (Rust) Console Ready.</div>
 </div>
 
 <!-- INFO / EXPLANATION POPUP MODAL -->
@@ -1416,10 +1447,23 @@ const SENS_DESCRIPTIONS = {
 
 const DOCS = {
   overview: {
-    title: "Cómo funciona GT 30 PRO CYBER PRIME v1.6.0",
-    what: "Lee sensores térmicos reales (SoC, CPU, GPU, Skin, Batería, Board NTC y Mali pasivo), potencia instantánea en Watts/mA (`current_now`), relojes CPU (Little/Big/Prime), banderas XOS (Bypass, XOS-RR-CAP, XArena) y FPS reales desde SurfaceFlinger con prioridad BLAST.",
-    why: "En v1.6.0 (primera versión estable) incorpora FPS `avg/p5/min` (separa menús de combate), cadena completa de disparadores térmicos (`TempBat>Skin`), persistencia de `debug.hwui.use_buffer_age` al reiniciar, medición real `dt`, fix `mksh` para reglas con `|` y prioridad de emergencias térmicas sobre `LOW_BAT`.",
+    title: "Cómo funciona GT 30 PRO CYBER PRIME v2.0.0",
+    what: "Ahora impulsado por el demonio nativo en Rust (`cyber_prime_d`, ~500 KB ARM64) con telemetría JSON, `gfxinfo` P95/jank%, FPS `(BLAST)`, potencia `current_now`, relojes L/B/P, `XOS CPU Boost` (`tran_cpupower_mode`) y handoff inteligente hacia la app opcional **Cyber Prime**.",
+    why: "Cero errores de shell (`mksh`/`busybox`), mucho menor overhead, métricas más precisas y compatibilidad directa con el HUD flotante y notificaciones silenciosas nativas de la app Cyber Prime.",
     safe: "Cero debloat: no desactiva apps ni servicios de XOS. Todo cambio usa respaldos en markers y se revierte al salir o desinstalar."
+  },
+  xosCpuBoost: {
+    title: "XOS CPU Boost (settings system tran_cpupower_mode)",
+    what: "Activa el ajuste nativo real de Transsion/Infinix XOS (`tran_cpupower_mode=1`). Verificado en partida real de Blood Strike: clava el clúster Little en 2,200 MHz (9/9 muestras) y mantiene Big cerca de 2.6 GHz con ~+0.4W extra.",
+    why: "Elimina caídas agresivas de frecuencia del clúster Little (de 700–1200 MHz a 2200 MHz fijos) en juegos competitivos.",
+    safe: "Respaldado en `markers/system.tran_cpupower_mode`. Se apaga automáticamente al entrar en THERMAL_SAFE, BatBaja, salir del juego, reiniciar o desinstalar.",
+    warn: true
+  },
+  notifSrc: {
+    title: "Fuente de Notificación (App Cyber Prime vs Shell)",
+    what: "En `AUTO`, si la app opcional **Cyber Prime** está activa (heartbeat `app_alive.ts`), el motor Rust silencia automáticamente `shell_cmd` para que no recibas notificaciones duplicadas. También puedes forzar `SOLO APP`, `SOLO SHELL`, `AMBAS` o `OFF`.",
+    why: "La app Cyber Prime usa su propio `NotificationChannel` 100% silencioso sin depender de Termux:API.",
+    safe: "Si cierras o desinstalas la app en modo AUTO, vuelve automáticamente a las notificaciones del módulo."
   },
   powerCpu: {
     title: "Potencia Real (W/mA), Relojes CPU y Banderas XOS",
@@ -2287,7 +2331,10 @@ async function refreshStatus() {
 
   const sfState = (kv.sf_adpf === "false") ? "OFF" : "ON";
   const fpsPart = liveFps > 0 ? " | " + liveFps + " FPS" : "";
-  document.getElementById("stHwui").textContent = hwui + "%" + fpsPart + " | SF:" + sfState + " | " + gCnt + "J" + (xCnt > 0 ? "(" + xCnt + "XA)" : "");
+  const p95 = parseFloat(kv.live_frame_p95_ms || kv.frame_p95_ms || "0");
+  const jank = parseFloat(kv.live_jank_pct || kv.jank_pct || "0");
+  const gfxPart = p95 > 0 ? " | P95:" + p95.toFixed(0) + "ms(" + jank.toFixed(0) + "%)" : "";
+  document.getElementById("stHwui").textContent = hwui + "%" + fpsPart + gfxPart + " | SF:" + sfState + " | " + gCnt + "J" + (xCnt > 0 ? "(" + xCnt + "XA)" : "");
   document.getElementById("stGame").textContent = gNow;
 
   const pwrW = kv.live_pwr_w || kv.pwr_w || "--";
@@ -2296,8 +2343,10 @@ async function refreshStatus() {
   const xosByp = (kv.live_xos_bypass === "1" || kv.xos_bypass === "1");
   const xosGm = (kv.live_xos_game_mode === "1" || kv.xos_game_mode === "1");
   const xosEsp = (kv.live_xos_esports === "1" || kv.xos_esports === "1");
+  const effBoost = (kv.eff_cpu_boost === "1" || kv.live_tran_cpupower === "1");
   const xosTags = [];
   if (xosByp) xosTags.push("BYPASS");
+  if (effBoost) xosTags.push("[BOOST]");
   if (xosEsp) xosTags.push("XA:ESP");
   else if (xosGm) xosTags.push("XA:ON");
   if (xosRrCap) xosTags.push("[XOS-RR-CAP]");
@@ -2320,6 +2369,22 @@ async function refreshStatus() {
   document.getElementById("ctrlHint").textContent = ctrl === "AUTO" ? "AUTO (" + effSens + (effSrc === "GAME" ? "·Juego" : "") + ")" : "LOCK:" + prof;
   document.getElementById("hudLabel").textContent = hud;
   updateHudHint(hud, kv.termux_api === "1");
+
+  const boostMode = kv.XOS_CPU_BOOST || kv.xos_cpu_boost || "OFF";
+  document.getElementById("boostLabel").textContent = boostMode;
+  ["bOFF", "bESPORTS", "bGAME"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("selected");
+  });
+  const bb = document.getElementById("b" + boostMode);
+  if (bb) bb.classList.add("selected");
+
+  const nSrc = kv.NOTIF_SRC || kv.notif_src || "AUTO";
+  const nsSel = document.getElementById("notifSrcSel");
+  if (nsSel) nsSel.value = nSrc;
+  const appOn = (kv.live_app_alive === "1" || kv.app_alive === "1");
+  const aaEl = document.getElementById("appAliveTxt");
+  if (aaEl) aaEl.textContent = appOn ? "Cyber Prime App: ACTIVA (canal nativo)" : "Cyber Prime App: no detectada (usando Shell si AUTO)";
 
   ["btnAuto", "btnEsports", "btnBalanced", "btnThermal"].forEach((id) => {
     document.getElementById(id).classList.remove("selected");
@@ -2377,6 +2442,32 @@ async function setHudMode(mode) {
   logTerm(out);
   await refreshStatus();
   notifyChange("hudControl", "Modo de notificación actualizado: " + mode);
+}
+
+async function setCpuBoost(mode) {
+  logTerm("> XOS CPU Boost -> " + mode);
+  const res = await execShell(CTL + " set_cpuboost " + mode);
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("ERROR: " + (res.stderr || "error en CPU Boost"), true);
+    return;
+  }
+  const out = res.stdout.trim() || "OK";
+  logTerm(out);
+  await refreshStatus();
+  notifyChange("xosCpuBoost", "XOS_CPU_BOOST = " + mode);
+}
+
+async function setNotifSrc(src) {
+  logTerm("> Fuente de notificación -> " + src);
+  const res = await execShell(CTL + " notif_src " + src);
+  if (res.code !== 0 && !res.stdout) {
+    logTerm("ERROR: " + (res.stderr || "error en NotifSrc"), true);
+    return;
+  }
+  const out = res.stdout.trim() || "OK";
+  logTerm(out);
+  await refreshStatus();
+  notifyChange("notifSrc", "NOTIF_SRC = " + src);
 }
 
 async function toggleOpt(optKey, docKey) {

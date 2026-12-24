@@ -1,0 +1,17 @@
+[package]
+name = "cyber_prime_d"
+version = "2.0.0"
+edition = "2021"
+authors = ["CYBERxEVO"]
+description = "GT 30 PRO CYBER PRIME native ARM64 daemon & CLI (Android 16 / XOS 16.3.0 / MT6897)"
+
+[[bin]]
+name = "cyber_prime_d"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

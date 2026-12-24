@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Build a clean, lightweight AxManager/KSU/Magisk installable ZIP (only the 9 module files, LF-safe)
+# Build a clean AxManager/KSU/Magisk installable ZIP (LF text + binary assets)
 set -eu
 
 ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
@@ -12,15 +12,27 @@ STAGE_DIR="$OUT_DIR/.stage_$$"
 
 mkdir -p "$OUT_DIR"
 rm -rf "$STAGE_DIR" "$OUT_ZIP"
-mkdir -p "$STAGE_DIR/webroot"
+mkdir -p "$STAGE_DIR/webroot" "$STAGE_DIR/bin"
 
-FILES="module.prop customize.sh service.sh action.sh uninstall.sh cyber_lib.sh cyber_ctl.sh games_extra.txt webroot/index.html"
+FILES="module.prop customize.sh service.sh action.sh uninstall.sh cyber_lib.sh cyber_ctl.sh games_extra.txt banner.jpg bin/cyber_prime_d webroot/index.html"
 
 for f in $FILES; do
-    tr -d '\r' < "$f" > "$STAGE_DIR/$f"
     case "$f" in
-        *.sh) chmod 755 "$STAGE_DIR/$f" 2>/dev/null || true ;;
-        *)    chmod 644 "$STAGE_DIR/$f" 2>/dev/null || true ;;
+        *.jpg|*.png|*.webp|bin/*)
+            cp -f "$f" "$STAGE_DIR/$f"
+            case "$f" in
+                bin/*) chmod 755 "$STAGE_DIR/$f" 2>/dev/null || true ;;
+                *)     chmod 644 "$STAGE_DIR/$f" 2>/dev/null || true ;;
+            esac
+            ;;
+        *.sh)
+            tr -d '\r' < "$f" > "$STAGE_DIR/$f"
+            chmod 755 "$STAGE_DIR/$f" 2>/dev/null || true
+            ;;
+        *)
+            tr -d '\r' < "$f" > "$STAGE_DIR/$f"
+            chmod 644 "$STAGE_DIR/$f" 2>/dev/null || true
+            ;;
     esac
 done
 

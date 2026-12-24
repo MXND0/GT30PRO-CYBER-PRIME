@@ -1,22 +1,15 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — uninstall.sh (v1.6.0)
+# GT 30 PRO CYBER PRIME — uninstall.sh (v2.0.0)
 # Author: CYBERxEVO
-# Full marker-based rollback. Zero app/service removals.
+# Full marker-based rollback (Rust + shell fallback). Zero app/service removals.
 
 STATE_DIR="/data/local/tmp/cyber_prime"
 MARKER_DIR="$STATE_DIR/markers"
-TOUCHED_GAMES="$STATE_DIR/touched_games.txt"
-TOUCHED_INTERV="$STATE_DIR/touched_interventions.txt"
-TOUCHED_TEMP_INTERV="$STATE_DIR/touched_temp_interventions.txt"
 PID_FILE="$STATE_DIR/service.pid"
 NOTIF_TAG_SYS="gt30pro_cyber_prime_v1"
 NOTIF_TAG_LIVE="gt30pro_cyber_prime_live"
 TERMUX_NOTIF_ID="3030"
 BRAND_TITLE="GT 30 PRO CYBER PRIME"
-
-_toast() {
-    cmd activity start -a AxManager.TOAST -e text "$BRAND_TITLE: $1" >/dev/null 2>&1
-}
 
 if [ -f "$PID_FILE" ]; then
     OLD_PID=$(cat "$PID_FILE" 2>/dev/null)
@@ -24,10 +17,13 @@ if [ -f "$PID_FILE" ]; then
     sleep 1
 fi
 
+if [ -x "$STATE_DIR/cyber_prime_d" ]; then
+    "$STATE_DIR/cyber_prime_d" ctl uninstall_rollback >/dev/null 2>&1
+fi
+
 _restore_setting() {
-    local ns="$1" key="$2" marker="$MARKER_DIR/${ns}.${key}"
+    local ns="$1" key="$2" marker="$MARKER_DIR/${ns}.${key}" orig
     [ -f "$marker" ] || return 0
-    local orig
     orig=$(cat "$marker" 2>/dev/null)
     if [ -z "$orig" ] || [ "$orig" = "null" ]; then
         settings delete "$ns" "$key" >/dev/null 2>&1
@@ -36,12 +32,10 @@ _restore_setting() {
     fi
 }
 
-# Restore logging settings
 _restore_setting global enable_diskstats_logging
 _restore_setting global activity_starts_logging_enabled
 _restore_setting global foreground_service_starts_logging_enabled
 
-# Restore display refresh settings if overridden
 if [ -f "$MARKER_DIR/rr_override_active" ]; then
     _restore_setting system peak_refresh_rate
     _restore_setting system min_refresh_rate
@@ -50,7 +44,11 @@ if [ -f "$MARKER_DIR/rr_override_active" ]; then
     rm -f "$MARKER_DIR/rr_override_active"
 fi
 
-# Restore tracked debug properties (HWUI, SF ADPF, Uncap)
+if [ -f "$MARKER_DIR/cpuboost_active" ] || [ -f "$MARKER_DIR/system.tran_cpupower_mode" ]; then
+    _restore_setting system tran_cpupower_mode
+    rm -f "$MARKER_DIR/cpuboost_active"
+fi
+
 if [ -d "$MARKER_DIR" ]; then
     for pf in "$MARKER_DIR"/prop.*; do
         [ -f "$pf" ] || continue
@@ -65,18 +63,17 @@ if [ -d "$MARKER_DIR" ]; then
 fi
 
 if cmd game help 2>&1 | grep -qi 'Game manager'; then
-    for f in "$TOUCHED_INTERV" "$TOUCHED_TEMP_INTERV"; do
+    for f in "$STATE_DIR/touched_interventions.txt" "$STATE_DIR/touched_temp_interventions.txt"; do
         if [ -f "$f" ]; then
             while IFS= read -r pkg; do
                 [ -n "$pkg" ] && cmd game reset "$pkg" >/dev/null 2>&1
             done < "$f"
         fi
     done
-
-    if [ -f "$TOUCHED_GAMES" ]; then
+    if [ -f "$STATE_DIR/touched_games.txt" ]; then
         while IFS= read -r pkg; do
             [ -n "$pkg" ] && cmd game mode standard "$pkg" >/dev/null 2>&1
-        done < "$TOUCHED_GAMES"
+        done < "$STATE_DIR/touched_games.txt"
     fi
 fi
 
@@ -98,5 +95,4 @@ if command -v termux-notification-remove >/dev/null 2>&1; then
 fi
 
 rm -rf "$STATE_DIR"
-
-_toast "v1.6.0 uninstalled cleanly. Reboot recommended."
+cmd activity start -a AxManager.TOAST -e text "$BRAND_TITLE: v2.0.0 uninstalled cleanly. Reboot recommended." >/dev/null 2>&1

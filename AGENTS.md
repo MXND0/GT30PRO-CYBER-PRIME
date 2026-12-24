@@ -24,15 +24,16 @@
    - In `_aot_idle_step`, check `/proc/$cpid/status` for `State: Z` instead of `kill -0` to avoid `mksh` zombie hang traps.
    - NEVER use unescaped `|` inside double-quoted parameter expansions (`"${line#*|}"` / `"${rest%%|*}"`) — Android `mksh` mis-parses them! Always use `IFS='|' read -r ... <<EOF`.
    - Always validate all `.sh` files with `sh -n` before shipping.
-5. **Release Packaging:** The installable AxManager `.zip` MUST contain ONLY the 9 module files (`module.prop`, `customize.sh`, `service.sh`, `action.sh`, `uninstall.sh`, `cyber_lib.sh`, `cyber_ctl.sh`, `games_extra.txt`, `webroot/index.html`) with LF line endings. Use `scripts/build_zip.sh` (which strips `\r` in staging). Keep `.gitattributes` enforcing `eol=lf`.
+5. **Release Packaging:** The installable AxManager `.zip` MUST contain ONLY the 11 module files (`module.prop`, `customize.sh`, `service.sh`, `action.sh`, `uninstall.sh`, `cyber_lib.sh`, `cyber_ctl.sh`, `games_extra.txt`, `banner.jpg`, `bin/cyber_prime_d`, `webroot/index.html`) with LF line endings on text files (binary copy for `banner.jpg` and `bin/cyber_prime_d`). Use `scripts/build_zip.sh` (which strips `\r` in staging). Keep `.gitattributes` enforcing `eol=lf`.
 6. **Backups & Phone Delivery Convention:**
    - Before modifying code for a new version or fix, save a ZIP backup of the previous project state into `backups/` (ignored by Git).
-   - Deliver builds to the phone in `/storage/emulated/0/Download/GT30PRO-CYBER-PRIME-v<VER>/` containing the 9 LF module files plus the installable `.zip`.
+   - Deliver builds to the phone in `/storage/emulated/0/Download/GT30PRO-CYBER-PRIME-v<VER>/` containing the module files, the installable `.zip`, and (for v2.0+) the companion APK `CyberPrime-v<VER>.apk`.
    - For fixes/corrections or incremental improvements on an existing version, place them in a named subfolder inside that version's folder (e.g., `/storage/emulated/0/Download/GT30PRO-CYBER-PRIME-v1.5.3-beta/GT30PRO-CYBER-PRIME-v1.5.3-beta-fix/`), matching the `v1.4/v1.4.x` convention.
 
 ## 3. Verified Working Knobs on XOS 16.3.0 (`uid=2000`)
 - `dumpsys thermalservice` (`ThermalHAL AIDL 3`: `SOC`, `CPU`, `GPU`, `SKIN`, `BATTERY`; note: `devfreq-13000000.mali` stays `0/64` on XOS 16.3.0 even at `92.8°C` GPU, and `/sys/class/thermal/` + `/sys/class/devfreq/13000000.mali/*` are unreadable on `uid=2000` — treat Mali cooling as passive telemetry only).
 - `settings get system tran_board_temperature`.
+- `settings get/put system tran_cpupower_mode` (`XOS CPU Boost`: verified in live Blood Strike A/B — `1` pins Little cluster at `2,200 MHz` 9/9 samples, Big avg `~2.6 GHz`, `+0.42W`; backed up in `markers/system.tran_cpupower_mode`, auto-off in `THERMAL_SAFE`/`LOW_BAT`/exit). Note: `cmd power set-fixed-performance-mode-enabled true` is a confirmed no-op and `IPowerHalMgr` returns handle `0` for `uid=2000` — do NOT add them.
 - `/sys/class/power_supply/battery/{current_now,current_avg,voltage_now}` (real battery wattage W/mA/mV; prefer `current_now`).
 - `/sys/devices/system/cpu/cpu{0,4,7}/cpufreq/scaling_cur_freq` (live Little/Big/Prime cluster clocks).
 - Passive XOS flags: `os_bypass_status`, `tran_high_temperature_limit_refresh_rate`, `transsion_game_mode`, `os_game_e_sports_mode`.

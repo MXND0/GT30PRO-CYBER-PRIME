@@ -1,4 +1,4 @@
-# GT 30 PRO CYBER PRIME v1.6.0 — Supplementary Game & Emulator List
+# GT 30 PRO CYBER PRIME v2.0.0 — Supplementary Game & Emulator List
 # Note: XArena (game_space_*) games + Android CATEGORY_GAME apps are auto-discovered!
 
 # Competitive Shooters & Battle Royale

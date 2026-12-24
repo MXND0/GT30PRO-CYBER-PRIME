@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — customize.sh (v1.6.0)
+# GT 30 PRO CYBER PRIME — customize.sh (v2.0.0)
 # Author: CYBERxEVO
 # Target: Infinix GT 30 Pro (X6873 / MT6897) — Android 16 / XOS 16.3.0
 # Strict Policy: ZERO app/service disabling, ZERO UX feature removal.
@@ -27,6 +27,11 @@ if [ -f "$MODDIR/cyber_lib.sh" ]; then
     cp -f "$MODDIR/cyber_lib.sh" "$STATE_DIR/cyber_lib.sh"
     chmod 755 "$STATE_DIR/cyber_lib.sh"
     . "$MODDIR/cyber_lib.sh"
+fi
+
+if [ -f "$MODDIR/bin/cyber_prime_d" ]; then
+    cp -f "$MODDIR/bin/cyber_prime_d" "$STATE_DIR/cyber_prime_d"
+    chmod 755 "$STATE_DIR/cyber_prime_d"
 fi
 
 if [ -f "$MODDIR/cyber_ctl.sh" ]; then
@@ -123,11 +128,13 @@ rm -f "$STATE_DIR/thermal_map.conf"
 
 if [ ! -f "$CONFIG_FILE" ]; then
 cat <<'EOF' > "$CONFIG_FILE"
-# GT 30 PRO CYBER PRIME v1.6.0 — Configuration
+# GT 30 PRO CYBER PRIME v2.0.0 — Configuration
 # Author: CYBERxEVO
 CONTROL_MODE=AUTO
 PROFILE_MODE=BALANCED
 HUD_MODE=EVENT
+NOTIF_SRC=AUTO
+XOS_CPU_BOOST=OFF
 NOTIFY_ON_EXIT=1
 ENABLE_GAME_MODE_API=1
 ENABLE_TASK_PRIORITY=1
@@ -155,6 +162,8 @@ EOF
 else
     grep -q '^CONTROL_MODE=' "$CONFIG_FILE" || printf '\nCONTROL_MODE=AUTO\n' >> "$CONFIG_FILE"
     grep -q '^HUD_MODE=' "$CONFIG_FILE" || printf 'HUD_MODE=EVENT\n' >> "$CONFIG_FILE"
+    grep -q '^NOTIF_SRC=' "$CONFIG_FILE" || printf 'NOTIF_SRC=AUTO\n' >> "$CONFIG_FILE"
+    grep -q '^XOS_CPU_BOOST=' "$CONFIG_FILE" || printf 'XOS_CPU_BOOST=OFF\n' >> "$CONFIG_FILE"
     grep -q '^NOTIFY_ON_EXIT=' "$CONFIG_FILE" || printf 'NOTIFY_ON_EXIT=1\n' >> "$CONFIG_FILE"
     grep -q '^ENABLE_EMU_MEM_PREP=' "$CONFIG_FILE" || printf 'ENABLE_EMU_MEM_PREP=1\n' >> "$CONFIG_FILE"
     grep -q '^ENABLE_SF_ADPF_HINT=' "$CONFIG_FILE" || printf 'ENABLE_SF_ADPF_HINT=1\n' >> "$CONFIG_FILE"
@@ -174,12 +183,12 @@ fi
 chmod 644 "$CONFIG_FILE"
 
 [ -f "$STATE_DIR/game_rules.conf" ] || {
-    printf '# Per-game rules (v1.6.0): pkg|class|fps|down|rr|uncap|aot\n' > "$STATE_DIR/game_rules.conf"
+    printf '# Per-game rules (v2.0.0): pkg|class|fps|down|rr|uncap|aot\n' > "$STATE_DIR/game_rules.conf"
     chmod 644 "$STATE_DIR/game_rules.conf"
 }
 
 [ -f "$STATE_DIR/game_ts_rules.conf" ] || {
-    printf '# Per-game THERMAL_SAFE overrides (v1.6.0): pkg|sens|rr|hwui|hint|sf_adpf|keep_uncap|override_rr|trim\n' > "$STATE_DIR/game_ts_rules.conf"
+    printf '# Per-game THERMAL_SAFE overrides (v2.0.0): pkg|sens|rr|hwui|hint|sf_adpf|keep_uncap|override_rr|trim\n' > "$STATE_DIR/game_ts_rules.conf"
     chmod 644 "$STATE_DIR/game_ts_rules.conf"
 }
 
@@ -204,7 +213,7 @@ fi
 
 if [ ! -f "$USER_SD_GAMES" ] && [ -d "/storage/emulated/0/Download" ]; then
 cat <<'EOF' > "$USER_SD_GAMES" 2>/dev/null
-# GT 30 PRO CYBER PRIME v1.6.0 — Lista Manual de Juegos (CYBERxEVO)
+# GT 30 PRO CYBER PRIME v2.0.0 — Lista Manual de Juegos (CYBERxEVO)
 # Agrega un nombre de paquete por linea (ejemplo: com.miHoYo.GenshinImpact)
 # Se sincroniza automaticamente al pulsar Action, Rescan en WebUI o reiniciar.
 EOF
@@ -281,11 +290,11 @@ GCOUNT=$(wc -l < "$STATE_DIR/games_active.txt" 2>/dev/null | tr -d ' ')
 XCOUNT=$(wc -l < "$STATE_DIR/games_xarena.txt" 2>/dev/null | tr -d ' ')
 print_msg "  [OK] Active games: ${GCOUNT:-0} (XArena: ${XCOUNT:-0})"
 
-chmod 755 "$MODDIR/service.sh" "$MODDIR/uninstall.sh" "$MODDIR/action.sh" "$MODDIR/cyber_lib.sh" "$MODDIR/cyber_ctl.sh" 2>/dev/null
+chmod 755 "$MODDIR/service.sh" "$MODDIR/uninstall.sh" "$MODDIR/action.sh" "$MODDIR/cyber_lib.sh" "$MODDIR/cyber_ctl.sh" "$MODDIR/bin/cyber_prime_d" 2>/dev/null
 
 print_msg ""
 print_msg "===================================================="
-print_msg " GT 30 PRO CYBER PRIME v1.6.0 installed!         "
-print_msg " FPS p5 + Trigger Chain + Real Watts + T-SAFE    "
+print_msg " GT 30 PRO CYBER PRIME v2.0.0 installed!         "
+print_msg " Native Rust Engine + XOS CPU Boost + HUD App    "
 print_msg "===================================================="
 print_msg ""

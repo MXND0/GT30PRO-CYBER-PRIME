@@ -1,6 +1,9 @@
 dist/
 backups/
+bin/
 *.zip
+*.apk
 *.tmp
+*.jks
 .DS_Store
 Thumbs.db

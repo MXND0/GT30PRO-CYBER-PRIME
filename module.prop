@@ -1,7 +1,8 @@
 id=gt30pro_cyber_prime
 name=GT 30 PRO CYBER PRIME
-version=1.6.0
-versionCode=13
+version=2.0.0
+versionCode=14
 author=CYBERxEVO
-description=Android 16 / XOS 16.3.0 Real-Verified MT6897 Gaming Tuner (v1.6.0 Stable). FPS avg/p5/min, Full Thermal Trigger Chain, Real Battery Watts (current_now), CPU Cluster Clocks, XOS Flags, Persistent buffer_age, BLAST FPS & Per-Game T-SAFE.
+description=Android 16 / XOS 16.3.0 Native Rust Engine (cyber_prime_d) + Cyber Prime Companion App (HUD/Blur/Silent Notif). XOS CPU Boost (tran_cpupower_mode), gfxinfo P95/jank, BLAST FPS, Per-Game T-SAFE & 11 Cyberpunk Themes.
 axeronPlugin=13000
+banner=banner.jpg

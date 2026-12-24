@@ -1,8 +1,10 @@
-# GT 30 PRO CYBER PRIME (`v1.6.0`)
+# GT 30 PRO CYBER PRIME (`v2.0.0`)
 
-> **Optimizador térmico, de tasa de refresco, ADPF y telemetría real para Infinix GT 30 Pro (`X6873` / MediaTek `MT6897` Dimensity 8350 / Mali-G615 MC6) en Android 16 / XOS 16.3.0 — diseñado para AxManager (Non-Root `uid=2000`) con compatibilidad opcional para Root (`uid=0`).**
+> **Motor nativo en Rust (`cyber_prime_d`) + WebUI (11 temas) + App Companion opcional **`Cyber Prime`** (glassmorphism con desenfoque real, HUD flotante y notificaciones silenciosas) para Infinix GT 30 Pro (`X6873` / MediaTek `MT6897` Dimensity 8350 / Mali-G615 MC6) en Android 16 / XOS 16.3.0 — AxManager Non-Root (`uid=2000`).**
 
-![Version](https://img.shields.io/badge/version-v1.6.0-00ff66?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-v2.0.0-00f0ff?style=for-the-badge)
+![Engine](https://img.shields.io/badge/engine-Rust%20ARM64%20(std)-ff5722?style=for-the-badge)
+![Banner](banner.jpg)
 ![Target](https://img.shields.io/badge/target-Infinix%20GT%2030%20Pro%20(MT6897)-00ff66?style=for-the-badge)
 ![Android](https://img.shields.io/badge/OS-Android%2016%20%2F%20XOS%2016.3.0-29e6ff?style=for-the-badge)
 ![Mode](https://img.shields.io/badge/mode-Non--Root%20AxManager%20%7C%20Zero--Debloat-ffb300?style=for-the-badge)
@@ -48,29 +50,26 @@ Sin embargo, **dentro de esos límites existen palancas reales y verificadas en 
 
 ---
 
-## Novedades y correcciones de `v1.6.0` (Estable)
+## Novedades de `v2.0.0` (Arquitectura Híbrida: Rust + WebUI + App `Cyber Prime`)
 
-Primera versión oficial estable tras el ciclo beta (`v1.5.0-beta` → `v1.5.3-beta-fix`):
-
-- **FPS reales `avg/p5/min` (sin contaminación de menús):** guarda muestras por sesión y reporta `fps=avg/p5:X/min:Y` (percentil 5 calculado sobre muestras de juego `>= 15 fps`), manteniendo también el mínimo absoluto.
-- **Trazabilidad completa de disparadores térmicos:** el historial registra la cadena ordenada y deduplicada de motivos que activaron `THERMAL_SAFE` (ej. `trig=TempBat>Skin>EmergBat`) en lugar de solo el último.
-- **Persistencia verificada de `debug.hwui.use_buffer_age`:** verificado escribible en XOS 16.3.0 (`u:object_r:debug_prop:s0`, `rc=0`). Ahora `service.sh` lo reaplica de forma rastreada tras cada reinicio (`_set_debug_prop_tracked`) y `uninstall.sh` lo revierte limpiamente.
-- **Aviso contextual en `[T-SAFE]` por juego:** informa claramente si elegiste `Sistema (No tocar)` o `Mantener Hz juego` teniendo Hz fijos, evitando que el usuario piense que `THERMAL_SAFE` está fallando si no baja los Hz.
-- **Hallazgo documentado sobre `devfreq-13000000.mali`:** verificado en XOS 16.3.0 (`uid=2000`) que `/sys/class/thermal/` y `/sys/class/devfreq/13000000.mali/*` no son legibles y el HAL reporta `mValue=0` incluso a `92.8°C GPU`; se mantiene como telemetría pasiva sin depender de él.
-- **Incluye todas las correcciones de `v1.5.3-beta-fix`:** parser `IFS='|' read -r` seguro para `mksh`/`busybox sh`, prioridad de emergencias térmicas (`EMERG_*`) antes de `LOW_BAT`, tiempo real (`dt`) en `E/S/TS` y redondeo unificado, `cmd game help` (Android 16), potencia instantánea (`current_now`) con muestreo único (`avg_w`), preservación de `busybox sh` en `restart` y empaquetado LF-safe (`.gitattributes` + `scripts/build_zip.sh`).
-
-### Capacidades base consolidadas
-- **Potencia real (`W/mA/mV`), relojes CPU (`L/B/P MHz`) y banderas XOS** (`Bypass`, `XOS-RR-CAP`, `XArena`, `Esports`).
-- **FPS reales con prioridad `(BLAST)` + histéresis de GPU.**
-- **`THERMAL_SAFE` independiente por cada juego (`[03] JUEGOS`).**
-- **11 Temas Cyberpunk integrados** y badge **`STABLE`** en la cabecera.
-- **Interfaz 100% explicada** con `[?]`, `[RECARGAR CONFIG]` vs `[REINICIAR DAEMON]` y barra de cambios sin guardar en `[02] T-SAFE`.
+- **Motor nativo en Rust (`engine/` → `bin/cyber_prime_d`):** binario ARM64 `std`-only (~500 KB stripped, cero dependencias externas, ~0.36 s por snapshot completo JSON). Cero errores de `mksh`/`busybox`, lectura directa de `/sys/` y `/proc/`, métricas `state.json` + compatibilidad total con `status.txt`.
+- **App Companion opcional `Cyber Prime` (`app/` → `CyberPrime-v2.0.0.apk`):**
+  - Interfaz moderna **glassmorphism** con desenfoque real por hardware (`RenderEffect` / `FLAG_BLUR_BEHIND` en Android 12–16) y 5 paletas Cyberpunk sincronizables.
+  - **Notificación HUD nativa 100% silenciosa** (`NotificationChannel` propio, adiós a Termux:API y ruidos de `shell_cmd`).
+  - **Handoff inteligente de notificaciones (`AUTO` / `APP` / `SHELL` / `BOTH` / `OFF`):** en `AUTO`, cuando la app está activa el motor silencia automáticamente `shell_cmd` para evitar duplicados.
+  - **HUD flotante arrastrable** sobre el juego (FPS, W, Skin/Bat, L/B/P MHz) con menú rápido expandible (`AUTO`, `ESP`, `BAL`, `T-SAFE`, `BOOST`) y **Quick Settings Tile**.
+  - Conecta vía permisos **AxManager / Shizuku** (`API_V23`).
+- **`XOS CPU Boost` (`settings system tran_cpupower_mode`) — verificado en partida real:**
+  - Prueba A/B en **Blood Strike**: clava el clúster **Little en `2,200 MHz` (9/9 muestras)** y mantiene **Big ~`2.6 GHz` avg** (`+0.42W` reales). Modos: `OFF` (defecto seguro), `ESPORTS` y `GAME`. Totalmente reversible y se apaga automáticamente en `THERMAL_SAFE`, `BatBaja` o al salir.
+  - *Descartados por Zero-Placebo:* `cmd power set-fixed-performance-mode-enabled true` (no-op en XOS 16.3.0) e `IPowerHalMgr` (retorna handle `0` para `uid=2000`).
+- **Métricas de cuadro `gfxinfo`:** reporta **`P95` (ms)** y **`jank%`** en vivo e historial (`p95=Xms`), junto con FPS `(BLAST)` `avg/p5/min`.
+- **Banner promocional AAA Cyberpunk** integrado en `module.prop` (`banner=banner.jpg`).
 
 ---
 
 ## Instalación (AxManager / KernelSU / Magisk)
 
-1. Descarga el archivo **`GT30PRO-CYBER-PRIME-v1.6.0.zip`** desde la sección **[Releases](../../releases)** de este repositorio.
+1. Descarga el archivo **`GT30PRO-CYBER-PRIME-v2.0.0.zip`** (y opcionalmente **`CyberPrime-v2.0.0.apk`**) desde **[Releases](../../releases)**.
 2. Abre **AxManager** (o tu gestor de módulos compatible con WebUI).
 3. Instala el `.zip` y reinicia el dispositivo (o pulsa **Action** / reinicia el servicio).
 4. Abre la **WebUI** del plugin desde AxManager:
@@ -87,7 +86,7 @@ Al desinstalar desde AxManager, [uninstall.sh](uninstall.sh) detiene el demonio,
 
 ```text
 GT30PRO-CYBER-PRIME/
-├── module.prop                  # Metadatos del plugin (v1.6.0 / versionCode=13)
+├── module.prop                  # Metadatos del plugin (v2.0.0 / versionCode=14 / banner=banner.jpg)
 ├── customize.sh                 # Instalador, detección MT6897, respaldos y stringslog seguro
 ├── service.sh                   # Demonio principal, HUD, FPS en vivo, AotWorker e historial
 ├── cyber_lib.sh                 # Motor térmico calibrado, reglas por juego y helpers AIDL 3
@@ -108,7 +107,7 @@ GT30PRO-CYBER-PRIME/
 ```sh
 sh scripts/build_zip.sh
 ```
-Generará `dist/GT30PRO-CYBER-PRIME-v1.6.0.zip` únicamente con los 9 archivos necesarios del módulo (en formato LF).
+Generará `dist/GT30PRO-CYBER-PRIME-v2.0.0.zip` con los 11 archivos del módulo (textos LF + binarios `banner.jpg` y `bin/cyber_prime_d`). Para compilar la app `Cyber Prime`, ejecuta `powershell -ExecutionPolicy Bypass -File app/build_apk.ps1`.
 
 ---
 
