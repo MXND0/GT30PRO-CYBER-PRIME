@@ -12,10 +12,11 @@
 2. **Zero-Placebo:** NEVER add commands or properties that fail silently or are ignored on XOS 16.3.0 non-root:
    - **BLOCKED on non-root XOS 16.3.0 (do NOT re-introduce):**
      - `cmd game` / `device_config put game_overlay` (`Failed transaction 2147483646` / `SecurityException`) — must remain dynamically probed (`_probe_gamemanager_api`) and hidden in WebUI when `GM_API_OK != 1`.
+     - `service call SurfaceFlinger 1035` (display mode lock) — returns `Operation not permitted` on `uid=2000`; guard strictly behind `IS_ROOT=1` if ever added.
      - `SFCOMP` (`debug.sf.*_phase_offset_ns`) — ignored live on MT6897 (`MTKDuration`/`WorkDuration`).
      - `settaskprofile` and negative `renice` on game PIDs when `IS_ROOT != 1` (`/dev/cpuctl` and `/dev/cpuset` are `system:system 0664`, `Operation not permitted`).
      - `debug.hwui.target_gpu_time_percent` — does not exist in upstream AOSP `Properties.cpp`.
-     - `GMS_DOZE`, hot `debug.hwui.renderer` switching, or writing to kernel `/sys/` nodes without root.
+     - `GMS_DOZE`, hot `debug.hwui.renderer` switching, `/sys/block/sda/device/life_time` (`Permission denied`), `/proc/sys/net/ipv4/tcp_congestion_control`, or writing to kernel `/sys/` nodes without root.
 3. **Full Reversible Rollback:** Every persistent `settings` key or `debug.*` prop modified MUST be backed up once into `/data/local/tmp/cyber_prime/markers/` (`system.<key>`, `global.<key>`, `prop.<prop>`, plus `rr_override_active`) and restored on game exit, boot recovery, signal trap, and `uninstall.sh`. Always preserve `tran_refresh_mode=10000` (Auto).
 4. **POSIX / Android `mksh` Safety:**
    - Scripts run under `/system/bin/sh` (`mksh`, 32-bit signed arithmetic on some builds).
@@ -27,7 +28,7 @@
 5. **Release Packaging:** The installable AxManager `.zip` MUST contain ONLY the 11 module files (`module.prop`, `customize.sh`, `service.sh`, `action.sh`, `uninstall.sh`, `cyber_lib.sh`, `cyber_ctl.sh`, `games_extra.txt`, `banner.jpg`, `bin/cyber_prime_d`, `webroot/index.html`) with LF line endings on text files (binary copy for `banner.jpg` and `bin/cyber_prime_d`). Use `scripts/build_zip.sh` (which strips `\r` in staging). Keep `.gitattributes` enforcing `eol=lf`.
 6. **Backups & Phone Delivery Convention:**
    - Before modifying code for a new version or fix, save a ZIP backup of the previous project state into `backups/` (ignored by Git).
-   - Deliver builds to the phone in `/storage/emulated/0/Download/GT30PRO-CYBER-PRIME-v<VER>/` containing the module files, the installable `.zip`, and (for v2.0+) the companion APK `CyberPrime-v<VER>.apk`.
+   - Deliver builds to the phone in `/storage/emulated/0/Download/GT30PRO-CYBER-PRIME-v<VER>/` containing the **11 unpacked module files** (LF text endings, binary `banner.jpg` & `bin/cyber_prime_d`, **no `.zip`** — user zips manually, and **no companion APK** from `v2.1.0+`). Keep `banner.jpg` version-free.
    - For fixes/corrections or incremental improvements on an existing version, place them in a named subfolder inside that version's folder (e.g., `/storage/emulated/0/Download/GT30PRO-CYBER-PRIME-v1.5.3-beta/GT30PRO-CYBER-PRIME-v1.5.3-beta-fix/`), matching the `v1.4/v1.4.x` convention.
 
 ## 3. Verified Working Knobs on XOS 16.3.0 (`uid=2000`)

@@ -1,8 +1,8 @@
 id=gt30pro_cyber_prime
 name=GT 30 PRO CYBER PRIME
-version=2.0.0
-versionCode=14
+version=2.3.0
+versionCode=18
 author=CYBERxEVO
-description=Android 16 / XOS 16.3.0 Native Rust Engine (cyber_prime_d) + Cyber Prime Companion App (HUD/Blur/Silent Notif). XOS CPU Boost (tran_cpupower_mode), gfxinfo P95/jank, BLAST FPS, Per-Game T-SAFE & 11 Cyberpunk Themes.
+description=Android 16 / XOS 16.3.0 Native Rust Engine (cyber_prime_d) + ITaskStackListener Event Watcher (5KB DEX). Per-game DND & Hz pref, BG constants w/ rollback, Base64 backup, 1MB I/O bench, Shell HUD (15/30/60s) & 11 Themes.
 axeronPlugin=13000
 banner=banner.jpg

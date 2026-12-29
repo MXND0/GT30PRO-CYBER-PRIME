@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — uninstall.sh (v2.0.0)
+# GT 30 PRO CYBER PRIME — uninstall.sh (v2.3.0)
 # Author: CYBERxEVO
 # Full marker-based rollback (Rust + shell fallback). Zero app/service removals.
 
@@ -15,6 +15,11 @@ if [ -f "$PID_FILE" ]; then
     OLD_PID=$(cat "$PID_FILE" 2>/dev/null)
     [ -n "$OLD_PID" ] && [ -d "/proc/$OLD_PID" ] && kill "$OLD_PID" >/dev/null 2>&1
     sleep 1
+fi
+
+if [ -f "$STATE_DIR/fg_watch.pid" ]; then
+    FG_PID=$(cat "$STATE_DIR/fg_watch.pid" 2>/dev/null)
+    [ -n "$FG_PID" ] && [ -d "/proc/$FG_PID" ] && kill "$FG_PID" >/dev/null 2>&1
 fi
 
 if [ -x "$STATE_DIR/cyber_prime_d" ]; then
@@ -35,6 +40,23 @@ _restore_setting() {
 _restore_setting global enable_diskstats_logging
 _restore_setting global activity_starts_logging_enabled
 _restore_setting global foreground_service_starts_logging_enabled
+
+if [ -f "$MARKER_DIR/bg_consts_active" ]; then
+    _restore_setting global activity_manager_constants
+    _restore_setting global job_scheduler_constants
+    _restore_setting global app_standby_constants
+    rm -f "$MARKER_DIR/bg_consts_active"
+fi
+
+if [ -f "$MARKER_DIR/dnd_active" ]; then
+    cmd notification set_dnd off >/dev/null 2>&1
+    rm -f "$MARKER_DIR/dnd_active"
+fi
+
+if [ -f "$MARKER_DIR/display_pref_active" ]; then
+    cmd display clear-user-preferred-display-mode 0 >/dev/null 2>&1
+    rm -f "$MARKER_DIR/display_pref_active"
+fi
 
 if [ -f "$MARKER_DIR/rr_override_active" ]; then
     _restore_setting system peak_refresh_rate
@@ -83,10 +105,11 @@ fi
 } >/dev/null 2>&1
 
 for tag in "$NOTIF_TAG_LIVE" "$NOTIF_TAG_SYS"; do
+    key="0|com.android.shell|2020|$tag|2000"
     if command -v su >/dev/null 2>&1; then
-        su -lp 2000 -c "cmd notification cancel $tag" >/dev/null 2>&1
+        su -lp 2000 -c "cmd notification cancel $tag >/dev/null 2>&1 || cmd notification snooze --for 86400000 '$key' >/dev/null 2>&1" >/dev/null 2>&1
     else
-        cmd notification cancel "$tag" >/dev/null 2>&1
+        cmd notification snooze --for 86400000 "$key" >/dev/null 2>&1
     fi
 done
 
@@ -95,4 +118,4 @@ if command -v termux-notification-remove >/dev/null 2>&1; then
 fi
 
 rm -rf "$STATE_DIR"
-cmd activity start -a AxManager.TOAST -e text "$BRAND_TITLE: v2.0.0 uninstalled cleanly. Reboot recommended." >/dev/null 2>&1
+cmd activity start -a AxManager.TOAST -e text "$BRAND_TITLE: v2.3.0 uninstalled cleanly. Reboot recommended." >/dev/null 2>&1

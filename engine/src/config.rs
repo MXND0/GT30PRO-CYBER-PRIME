@@ -9,7 +9,8 @@ pub struct Config {
     pub control_mode: String,        // AUTO | MANUAL
     pub profile_mode: String,        // BALANCED | ESPORTS | THERMAL_SAFE
     pub hud_mode: String,            // EVENT | HUD_60S | TOAST_60S | OFF
-    pub notif_src: String,           // AUTO | APP | SHELL | BOTH | OFF
+    pub hud_interval: i64,           // 15 | 30 | 60
+    pub notif_src: String,           // SHELL | OFF (legacy AUTO/APP/BOTH mapped to SHELL)
     pub xos_cpu_boost: String,       // OFF | ESPORTS | GAME (tran_cpupower_mode)
     pub notify_on_exit: bool,
     pub enable_game_mode_api: bool,
@@ -22,6 +23,7 @@ pub struct Config {
     pub enable_thermal_guard: bool,
     pub enable_notifications: bool,
     pub enable_live_fps: bool,
+    pub enable_bg_constants: bool,
     pub idle_check_interval: i64,
     pub game_check_interval: i64,
     pub fg_verify_interval: i64,
@@ -42,7 +44,8 @@ impl Default for Config {
             control_mode: "AUTO".into(),
             profile_mode: "BALANCED".into(),
             hud_mode: "EVENT".into(),
-            notif_src: "AUTO".into(),
+            hud_interval: 60,
+            notif_src: "SHELL".into(),
             xos_cpu_boost: "OFF".into(),
             notify_on_exit: true,
             enable_game_mode_api: true,
@@ -55,6 +58,7 @@ impl Default for Config {
             enable_thermal_guard: true,
             enable_notifications: true,
             enable_live_fps: true,
+            enable_bg_constants: false,
             idle_check_interval: 10,
             game_check_interval: 3,
             fg_verify_interval: 15,
@@ -95,6 +99,7 @@ impl Config {
                         "CONTROL_MODE" => c.control_mode = v.into(),
                         "PROFILE_MODE" => c.profile_mode = v.into(),
                         "HUD_MODE" => c.hud_mode = v.into(),
+                        "HUD_INTERVAL" => c.hud_interval = v.parse().unwrap_or(60),
                         "NOTIF_SRC" => c.notif_src = v.into(),
                         "XOS_CPU_BOOST" => c.xos_cpu_boost = v.into(),
                         "NOTIFY_ON_EXIT" => c.notify_on_exit = parse_bool(v, true),
@@ -108,6 +113,7 @@ impl Config {
                         "ENABLE_THERMAL_GUARD" => c.enable_thermal_guard = parse_bool(v, true),
                         "ENABLE_NOTIFICATIONS" => c.enable_notifications = parse_bool(v, true),
                         "ENABLE_LIVE_FPS" => c.enable_live_fps = parse_bool(v, true),
+                        "ENABLE_BG_CONSTANTS" => c.enable_bg_constants = parse_bool(v, false),
                         "IDLE_CHECK_INTERVAL" => c.idle_check_interval = v.parse().unwrap_or(10),
                         "GAME_CHECK_INTERVAL" => c.game_check_interval = v.parse().unwrap_or(3),
                         "FG_VERIFY_INTERVAL" => c.fg_verify_interval = v.parse().unwrap_or(15),
@@ -139,8 +145,11 @@ impl Config {
         if !matches!(self.hud_mode.as_str(), "EVENT" | "HUD_60S" | "TOAST_60S" | "OFF") {
             self.hud_mode = "EVENT".into();
         }
-        if !matches!(self.notif_src.as_str(), "AUTO" | "APP" | "SHELL" | "BOTH" | "OFF") {
-            self.notif_src = "AUTO".into();
+        if !matches!(self.hud_interval, 15 | 30 | 60) {
+            self.hud_interval = 60;
+        }
+        if self.notif_src != "OFF" {
+            self.notif_src = "SHELL".into();
         }
         if !matches!(self.xos_cpu_boost.as_str(), "OFF" | "ESPORTS" | "GAME") {
             self.xos_cpu_boost = "OFF".into();
@@ -259,6 +268,7 @@ pub struct GameRule {
     pub rr: String,    // off | 60 | 90 | 120 | 144
     pub uncap: bool,
     pub aot: bool,
+    pub dnd: bool,
 }
 
 impl Default for GameRule {
@@ -270,6 +280,7 @@ impl Default for GameRule {
             rr: "off".into(),
             uncap: false,
             aot: true,
+            dnd: false,
         }
     }
 }
@@ -309,6 +320,9 @@ impl GameRule {
                 if let Some(&a) = parts.get(6) {
                     r.aot = a != "0";
                 }
+                if let Some(&d) = parts.get(7) {
+                    r.dnd = d == "1";
+                }
                 break;
             }
         }
@@ -326,16 +340,17 @@ impl GameRule {
                 out.push('\n');
             }
         }
-        if r.cls != "AUTO" || r.fps != "off" || r.down != "off" || r.rr != "off" || r.uncap || !r.aot {
+        if r.cls != "AUTO" || r.fps != "off" || r.down != "off" || r.rr != "off" || r.uncap || !r.aot || r.dnd {
             out.push_str(&format!(
-                "{}|{}|{}|{}|{}|{}|{}\n",
+                "{}|{}|{}|{}|{}|{}|{}|{}\n",
                 pkg,
                 r.cls,
                 r.fps,
                 r.down,
                 r.rr,
                 if r.uncap { "1" } else { "0" },
-                if r.aot { "1" } else { "0" }
+                if r.aot { "1" } else { "0" },
+                if r.dnd { "1" } else { "0" }
             ));
         }
         write_atomic(GAME_RULES, &out);

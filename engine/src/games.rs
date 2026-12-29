@@ -3,7 +3,6 @@
 use crate::config::{load_labels, save_label, GameRule};
 use crate::util::*;
 use std::collections::BTreeSet;
-use std::fs;
 
 pub fn auto_classify(pkg: &str) -> &'static str {
     let lc = pkg.to_ascii_lowercase();
@@ -284,10 +283,4 @@ pub fn count_xarena_games() -> usize {
 
 pub fn is_active_game(pkg: &str) -> bool {
     !pkg.is_empty() && list_has_pkg(GAMES_ACTIVE, pkg)
-}
-
-pub fn count_lines_in_file(path: &str) -> usize {
-    fs::read_to_string(path)
-        .map(|s| s.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).count())
-        .unwrap_or(0)
 }

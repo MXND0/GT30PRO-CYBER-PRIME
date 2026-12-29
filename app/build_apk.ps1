@@ -1,4 +1,4 @@
-# Lightweight zero-Gradle Android APK builder for Cyber Prime Companion App (v2.0.0)
+# Lightweight zero-Gradle Android APK builder for Cyber Prime Companion App (v2.0.1)
 $ErrorActionPreference = "Stop"
 
 $ROOT = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -8,7 +8,7 @@ $BT = "$SDK\build-tools\36.0.0"
 $PLAT = "$SDK\platforms\android-36\android.jar"
 $BUILD = Join-Path $env:TEMP "cyber_prime_apk_build"
 $DIST = Join-Path $REPO "dist"
-$OUT_APK = Join-Path $DIST "CyberPrime-v2.0.0.apk"
+$OUT_APK = Join-Path $DIST "CyberPrime-v2.0.1.apk"
 
 if (Test-Path $BUILD) { Remove-Item -Recurse -Force $BUILD }
 New-Item -ItemType Directory -Force -Path "$BUILD\compiled_res","$BUILD\gen","$BUILD\classes","$BUILD\dex",$DIST | Out-Null

@@ -1,33 +1,34 @@
 package com.cyberxevo.cyberprime;
 
 import android.content.Context;
-import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.os.Bundle;
-import android.os.IBinder;
-import android.os.Parcel;
-import android.os.ParcelFileDescriptor;
 import org.json.JSONObject;
+import android.util.Log;
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.FileReader;
-import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 /**
- * Reads /data/local/tmp/cyber_prime/state.json directly (fast, zero overhead)
- * and sends CLI commands to cyber_prime_d via AxManager/Shizuku Binder (uid=2000).
+ * SELinux-safe IPC bridge between Cyber Prime app and cyber_prime_d (Rust engine).
+ *
+ * Uses the app's own external files dir (/storage/emulated/0/Android/data/com.cyberxevo.cyberprime/files/):
+ *  - state.json   (mirrored by cyber_prime_d, readable directly with zero extra permissions)
+ *  - app_alive.ts (heartbeat written by Cyber Prime every 15s to silence shell_cmd duplicates)
+ *  - cmd.txt      (allowlisted control command queue polled by cyber_prime_d every ~2s)
+ *
+ * Falls back to reading /data/local/tmp/cyber_prime/state.json when accessible (e.g. rooted setups).
  */
 public final class ShellBridge {
-    public static final String STATE_JSON = "/data/local/tmp/cyber_prime/state.json";
-    public static final String CTL_CMD = "sh /data/local/tmp/cyber_prime/cyber_ctl.sh ";
-    public static final String HEARTBEAT_PATH = "/data/local/tmp/cyber_prime/app_alive.ts";
-
-    private static final String SHIZUKU_DESCRIPTOR = "moe.shizuku.server.IShizukuService";
-    private static final int TXN_NEW_PROCESS = 8; // IShizukuService.newProcess
-    private static final int TXN_CHECK_PERMISSION = 14;
+    public static final String FALLBACK_STATE_JSON = "/data/local/tmp/cyber_prime/state.json";
+    private static final String FILE_STATE = "state.json";
+    private static final String FILE_HEARTBEAT = "app_alive.ts";
+    private static final String FILE_CMD = "cmd.txt";
 
     public static final class StateData {
         public boolean online = false;
+        public boolean ipcLinked = false;
+        public long stateAgeSec = -1;
         public String version = "2.0.0";
         public String engine = "rust";
         public String controlMode = "AUTO";
@@ -45,6 +46,7 @@ public final class ShellBridge {
         public int socTempDc = 0;
         public int gpuTempDc = 0;
         public int skinTempDc = 0;
+        public int maliThrottle = 0;
         public int batLevel = 0;
         public String pwrMode = "BAT";
         public String pwrW = "--";
@@ -56,6 +58,11 @@ public final class ShellBridge {
         public boolean effCpuBoost = false;
         public boolean xosBypass = false;
         public boolean xosRrCap = false;
+        public boolean rrOverride = false;
+        public String effRr = "off";
+        public boolean uncap60 = false;
+        public String effTsSrc = "GLOBAL";
+        public String effTsSens = "ESTANDAR";
         public String notifSrc = "AUTO";
         public String hudMode = "EVENT";
         public boolean appAlive = false;
@@ -63,15 +70,53 @@ public final class ShellBridge {
         public String rawError = "";
     }
 
-    public static StateData readState() {
+    public static File getIpcDir(Context ctx) {
+        if (ctx == null) return null;
+        File dir = ctx.getExternalFilesDir(null);
+        if (dir != null && !dir.exists()) {
+            // Ensure directory exists so cyber_prime_d detects it and mirrors state.json
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+        }
+        return dir;
+    }
+
+    public static boolean hasDataLink(Context ctx) {
+        File dir = getIpcDir(ctx);
+        if (dir != null) {
+            File ext = new File(dir, FILE_STATE);
+            if (ext.exists() && ext.canRead()) return true;
+        }
+        File fb = new File(FALLBACK_STATE_JSON);
+        return fb.exists() && fb.canRead();
+    }
+
+    public static StateData readState(Context ctx) {
         StateData d = new StateData();
-        File f = new File(STATE_JSON);
-        if (!f.exists() || !f.canRead()) {
-            d.rawError = "state.json no encontrado (instala/activa v2.0.0)";
+        File target = null;
+        File dir = getIpcDir(ctx);
+        if (dir != null) {
+            File ext = new File(dir, FILE_STATE);
+            if (ext.exists() && ext.canRead()) {
+                target = ext;
+                d.ipcLinked = true;
+            }
+        }
+        if (target == null) {
+            File fb = new File(FALLBACK_STATE_JSON);
+            if (fb.exists() && fb.canRead()) {
+                target = fb;
+                d.ipcLinked = true;
+            }
+        }
+        if (target == null) {
+            d.rawError = "Esperando state.json (instala/reinicia módulo v2.0.0-fix)";
             return d;
         }
+
+        d.stateAgeSec = Math.max(0L, (System.currentTimeMillis() - target.lastModified()) / 1000L);
         StringBuilder sb = new StringBuilder();
-        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+        try (BufferedReader br = new BufferedReader(new FileReader(target))) {
             String line;
             while ((line = br.readLine()) != null) sb.append(line);
             JSONObject o = new JSONObject(sb.toString());
@@ -93,6 +138,7 @@ public final class ShellBridge {
             d.socTempDc = o.optInt("soc_dc", 0);
             d.gpuTempDc = o.optInt("gpu_dc", 0);
             d.skinTempDc = o.optInt("skin_dc", 0);
+            d.maliThrottle = o.optInt("mali_throttle", 0);
             d.batLevel = o.optInt("bat_level", 0);
             d.pwrMode = o.optString("pwr_mode", "BAT");
             d.pwrW = o.optString("pwr_w", "--");
@@ -106,127 +152,73 @@ public final class ShellBridge {
             d.effCpuBoost = o.optBoolean("eff_cpu_boost", false);
             d.xosBypass = o.optBoolean("xos_bypass", false);
             d.xosRrCap = o.optBoolean("xos_rr_cap", false);
+            d.rrOverride = o.optBoolean("rr_override", false);
+            d.effRr = o.optString("eff_rr", "off");
+            d.uncap60 = o.optBoolean("uncap_60", false);
+            d.effTsSrc = o.optString("eff_ts_src", "GLOBAL");
+            d.effTsSens = o.optString("eff_ts_sens", "ESTANDAR");
             d.notifSrc = o.optString("notif_src", "AUTO");
             d.hudMode = o.optString("hud_mode", "EVENT");
             d.appAlive = o.optBoolean("app_alive", false);
             d.updatedAt = o.optString("updated_at", "--");
         } catch (Exception e) {
-            d.rawError = e.getMessage();
+            d.rawError = e.getMessage() != null ? e.getMessage() : "JSON inválido";
         }
         return d;
     }
 
-    public static IBinder acquireBinder(Context ctx) {
-        String[] authorities = new String[] {
-            "frb.axeron.manager.shizuku",
-            "moe.shizuku.privileged.api.shizuku"
-        };
-        for (String auth : authorities) {
-            try {
-                Bundle b = ctx.getContentResolver().call(
-                    Uri.parse("content://" + auth),
-                    "getBinder",
-                    null,
-                    null
-                );
-                if (b != null) {
-                    b.setClassLoader(ctx.getClassLoader());
-                    IBinder binder = b.getBinder("binder");
-                    if (binder != null && binder.pingBinder()) {
-                        return binder;
-                    }
-                }
-            } catch (Throwable ignored) {}
-        }
-        return null;
-    }
-
-    public static boolean hasPrivilege(Context ctx) {
-        return ctx.checkSelfPermission("moe.shizuku.manager.permission.API_V23") == PackageManager.PERMISSION_GRANTED
-            && acquireBinder(ctx) != null;
-    }
-
-    public static String execPrivileged(Context ctx, String shellCmd) {
-        IBinder binder = acquireBinder(ctx);
-        if (binder != null) {
-            try {
-                // Attempt IShizukuService.newProcess(String[] cmd, String[] env, String dir)
-                Parcel data = Parcel.obtain();
-                Parcel reply = Parcel.obtain();
-                try {
-                    data.writeInterfaceToken(SHIZUKU_DESCRIPTOR);
-                    data.writeStringArray(new String[] { "/system/bin/sh", "-c", shellCmd });
-                    data.writeStringArray(null);
-                    data.writeString(null);
-                    boolean ok = binder.transact(TXN_NEW_PROCESS, data, reply, 0);
-                    if (ok) {
-                        reply.readException();
-                        IBinder proc = reply.readStrongBinder();
-                        if (proc != null) {
-                            return readRemoteProcess(proc);
-                        }
-                    }
-                } finally {
-                    data.recycle();
-                    reply.recycle();
-                }
-            } catch (Throwable ignored) {}
-        }
-        return execLocal(shellCmd);
-    }
-
-    private static String readRemoteProcess(IBinder proc) {
-        try {
-            // IRemoteProcess.getInputStream() = txn 2
-            Parcel d = Parcel.obtain();
-            Parcel r = Parcel.obtain();
-            try {
-                d.writeInterfaceToken("moe.shizuku.server.IRemoteProcess");
-                if (proc.transact(2, d, r, 0)) {
-                    r.readException();
-                    ParcelFileDescriptor pfd = r.readFileDescriptor();
-                    if (pfd != null) {
-                        try (BufferedReader br = new BufferedReader(new InputStreamReader(new ParcelFileDescriptor.AutoCloseInputStream(pfd)))) {
-                            StringBuilder sb = new StringBuilder();
-                            String line;
-                            while ((line = br.readLine()) != null) sb.append(line).append('\n');
-                            return sb.toString().trim();
-                        }
-                    }
-                }
-            } finally {
-                d.recycle();
-                r.recycle();
-            }
-        } catch (Throwable ignored) {}
-        return "OK";
-    }
-
-    private static String execLocal(String shellCmd) {
-        try {
-            Process p = Runtime.getRuntime().exec(new String[] { "/system/bin/sh", "-c", shellCmd });
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-                String line;
-                while ((line = br.readLine()) != null) sb.append(line).append('\n');
-            }
-            p.waitFor();
-            return sb.toString().trim();
-        } catch (Exception e) {
-            return "ERR:" + e.getMessage();
-        }
-    }
-
     public static void sendHeartbeat(Context ctx) {
-        long now = System.currentTimeMillis() / 1000L;
-        execPrivileged(ctx, "printf '%s\\n' " + now + " > " + HEARTBEAT_PATH + " && chmod 644 " + HEARTBEAT_PATH);
+        File dir = getIpcDir(ctx);
+        if (dir == null) return;
+        File hb = new File(dir, FILE_HEARTBEAT);
+        String now = (System.currentTimeMillis() / 1000L) + "\n";
+        try (FileOutputStream fos = new FileOutputStream(hb, false)) {
+            fos.write(now.getBytes(StandardCharsets.UTF_8));
+            fos.flush();
+        } catch (Throwable e) {
+            Log.e("CyberPrime", "sendHeartbeat failed", e);
+        }
     }
 
     public static void clearHeartbeat(Context ctx) {
-        execPrivileged(ctx, "rm -f " + HEARTBEAT_PATH);
+        File dir = getIpcDir(ctx);
+        if (dir == null) return;
+        File hb = new File(dir, FILE_HEARTBEAT);
+        if (hb.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            hb.delete();
+        }
+    }
+
+    public static boolean isAllowedCtl(String subArgs) {
+        if (subArgs == null) return false;
+        String s = subArgs.trim();
+        if (s.isEmpty() || s.indexOf('\n') >= 0 || s.indexOf('\r') >= 0
+            || s.indexOf(';') >= 0 || s.indexOf('&') >= 0 || s.indexOf('|') >= 0) {
+            return false;
+        }
+        return s.startsWith("set ")
+            || s.startsWith("set_cpuboost ")
+            || s.startsWith("notif_src ")
+            || s.startsWith("hud ");
     }
 
     public static String runCtl(Context ctx, String subArgs) {
-        return execPrivileged(ctx, CTL_CMD + subArgs);
+        if (!isAllowedCtl(subArgs)) {
+            return "ERR:CMD_NOT_ALLOWED";
+        }
+        File dir = getIpcDir(ctx);
+        if (dir == null) {
+            return "ERR:NO_IPC_DIR";
+        }
+        File cmdFile = new File(dir, FILE_CMD);
+        String line = subArgs.trim() + "\n";
+        try (FileOutputStream fos = new FileOutputStream(cmdFile, true)) {
+            fos.write(line.getBytes(StandardCharsets.UTF_8));
+            fos.flush();
+            return "OK:QUEUED";
+        } catch (Throwable e) {
+            return "ERR:" + e.getMessage();
+        }
     }
 }

@@ -2,7 +2,7 @@
 //! emulator RAM trim, and safe screen-off ART compilation.
 
 use crate::config::{Config, GameRule};
-use crate::games::{count_active_games, count_xarena_games, effective_class, user_packages};
+use crate::games::{count_active_games, count_xarena_games, user_packages};
 use crate::json::JsonObj;
 use crate::telemetry::{is_screen_awake, Telemetry};
 use crate::thermal::trigger_pretty;
@@ -21,6 +21,10 @@ pub struct SystemState {
     pub eff_use_hint: bool,
     pub eff_sf_adpf: bool,
     pub eff_cpu_boost: bool,
+    pub eff_dnd: bool,
+    pub eff_bg_consts: bool,
+    pub fg_watch_on: bool,
+    pub display_modes: Vec<(i32, i32, String, i32)>, // (w, h, exact_fps_str, rounded_hz)
     pub current_hwui: i32,
 }
 
@@ -34,6 +38,10 @@ impl SystemState {
             eff_use_hint: true,
             eff_sf_adpf: true,
             eff_cpu_boost: false,
+            eff_dnd: Path::new(&format!("{}/dnd_active", MARKER_DIR)).exists(),
+            eff_bg_consts: Path::new(&format!("{}/bg_consts_active", MARKER_DIR)).exists(),
+            fg_watch_on: Path::new(FG_WATCH_PID_FILE).exists(),
+            display_modes: Vec::new(),
             current_hwui: 55,
         }
     }
@@ -96,6 +104,139 @@ impl SystemState {
         let _ = fs::remove_file(&marker);
     }
 
+    pub fn backup_global_setting_once(key: &str) {
+        let marker = format!("{}/global.{}", MARKER_DIR, key);
+        if Path::new(&marker).exists() {
+            return;
+        }
+        ensure_dirs();
+        let cur = settings_get("global", key);
+        let val = if cur.is_empty() || cur == "null" { "null\n".into() } else { format!("{}\n", cur) };
+        write_atomic(&marker, &val);
+    }
+
+    pub fn restore_global_setting_and_rm(key: &str) {
+        let marker = format!("{}/global.{}", MARKER_DIR, key);
+        if !Path::new(&marker).exists() {
+            return;
+        }
+        let orig = read_trimmed(&marker);
+        if orig.is_empty() || orig == "null" {
+            let _ = settings_del("global", key);
+        } else {
+            let _ = settings_put("global", key, &orig);
+        }
+        let _ = fs::remove_file(&marker);
+    }
+
+    pub fn ensure_display_modes(&mut self) {
+        if !self.display_modes.is_empty() {
+            return;
+        }
+        let dump = run_cmd("dumpsys", &["display"]);
+        for line in dump.lines() {
+            if let Some(start) = line.find("supportedModes [") {
+                let slice = &line[start + 16..];
+                let end = slice.find(']').unwrap_or(slice.len());
+                let modes_blob = &slice[..end];
+                for chunk in modes_blob.split('{') {
+                    if !chunk.contains("width=") || !chunk.contains("fps=") {
+                        continue;
+                    }
+                    let extract = |k: &str| -> Option<String> {
+                        let p = chunk.find(k)?;
+                        let r = &chunk[p + k.len()..];
+                        let e = r.find([',', '}']).unwrap_or(r.len());
+                        Some(r[..e].trim().to_string())
+                    };
+                    if let (Some(ws), Some(hs), Some(fs)) = (extract("width="), extract("height="), extract("fps=")) {
+                        if let (Ok(w), Ok(h), Ok(f)) = (ws.parse::<i32>(), hs.parse::<i32>(), fs.parse::<f64>()) {
+                            let rounded = (f + 0.5) as i32;
+                            if !self.display_modes.iter().any(|m| m.3 == rounded) {
+                                self.display_modes.push((w, h, fs, rounded));
+                            }
+                        }
+                    }
+                }
+                if !self.display_modes.is_empty() {
+                    break;
+                }
+            }
+        }
+    }
+
+    pub fn apply_display_pref(&mut self, target: &str) {
+        let Ok(target_hz) = target.parse::<i32>() else { return };
+        self.ensure_display_modes();
+        let Some((w, h, exact_fps, _)) = self.display_modes.iter().find(|m| (m.3 - target_hz).abs() <= 1).cloned() else {
+            return;
+        };
+        let marker = format!("{}/display_pref_active", MARKER_DIR);
+        if !Path::new(&marker).exists() {
+            write_atomic(&marker, "1\n");
+        }
+        let ws = w.to_string();
+        let hs = h.to_string();
+        let _ = run_cmd_ok("cmd", &["display", "set-user-preferred-display-mode", &ws, &hs, &exact_fps, "0"]);
+    }
+
+    pub fn restore_display_pref(&mut self) {
+        let marker = format!("{}/display_pref_active", MARKER_DIR);
+        if !Path::new(&marker).exists() {
+            return;
+        }
+        let _ = run_cmd_ok("cmd", &["display", "clear-user-preferred-display-mode", "0"]);
+        let _ = fs::remove_file(&marker);
+    }
+
+    pub fn apply_dnd(&mut self, enable: bool) {
+        let marker = format!("{}/dnd_active", MARKER_DIR);
+        if enable {
+            if !Path::new(&marker).exists() {
+                let cur_zen = settings_get("global", "zen_mode");
+                // Respect user's own DND if already active before entering the game
+                if !cur_zen.is_empty() && cur_zen != "null" && cur_zen != "0" {
+                    return;
+                }
+                write_atomic(&marker, "1\n");
+            }
+            if settings_get("global", "zen_mode") == "0" || settings_get("global", "zen_mode") == "null" {
+                let _ = run_cmd_ok("cmd", &["notification", "set_dnd", "priority"]);
+            }
+            self.eff_dnd = true;
+        } else if Path::new(&marker).exists() {
+            let _ = run_cmd_ok("cmd", &["notification", "set_dnd", "off"]);
+            let _ = fs::remove_file(&marker);
+            self.eff_dnd = false;
+        } else {
+            self.eff_dnd = false;
+        }
+    }
+
+    pub fn apply_bg_constants(&mut self, enable: bool) {
+        let marker = format!("{}/bg_consts_active", MARKER_DIR);
+        if enable {
+            if !Path::new(&marker).exists() {
+                Self::backup_global_setting_once("activity_manager_constants");
+                Self::backup_global_setting_once("job_scheduler_constants");
+                Self::backup_global_setting_once("app_standby_constants");
+                write_atomic(&marker, "1\n");
+            }
+            let _ = settings_put("global", "activity_manager_constants", "max_cached_processes=16,service_restart_duration=1800000");
+            let _ = settings_put("global", "job_scheduler_constants", "max_job_count_active=2,min_ready_non_active_jobs_count=5");
+            let _ = settings_put("global", "app_standby_constants", "strong_usage_duration=30000");
+            self.eff_bg_consts = true;
+        } else if Path::new(&marker).exists() {
+            Self::restore_global_setting_and_rm("activity_manager_constants");
+            Self::restore_global_setting_and_rm("job_scheduler_constants");
+            Self::restore_global_setting_and_rm("app_standby_constants");
+            let _ = fs::remove_file(&marker);
+            self.eff_bg_consts = false;
+        } else {
+            self.eff_bg_consts = false;
+        }
+    }
+
     pub fn apply_refresh_override(&mut self, target: &str) {
         if !matches!(target, "60" | "90" | "120" | "144") {
             return;
@@ -111,11 +252,13 @@ impl SystemState {
         if settings_get("system", "tran_refresh_mode") != target {
             let _ = settings_put("system", "tran_refresh_mode", target);
         }
+        self.apply_display_pref(target);
         self.eff_rr = target.to_string();
         self.rr_override_on = true;
     }
 
     pub fn restore_refresh_override(&mut self) {
+        self.restore_display_pref();
         let active_marker = format!("{}/rr_override_active", MARKER_DIR);
         if !Path::new(&active_marker).exists() {
             self.eff_rr = "off".into();
@@ -169,6 +312,8 @@ impl SystemState {
     pub fn boot_hygiene(&mut self, cfg: &Config) {
         self.restore_refresh_override();
         self.restore_xos_cpu_boost();
+        self.apply_dnd(false);
+        self.apply_bg_constants(false);
 
         if cfg.keep_adpf_enabled {
             Self::set_debug_prop_tracked("debug.hwui.use_hint_manager", "true");
@@ -196,7 +341,7 @@ impl SystemState {
         let _ = self.probe_gm_api();
     }
 
-    pub fn apply_unified_state(&mut self, cfg: &Config, target_mode: &str, pkg: &str) {
+    pub fn apply_unified_state(&mut self, cfg: &Config, target_mode: &str, pkg: &str, low_bat: bool) {
         let ts = cfg.resolve_ts(pkg);
         if pkg.is_empty() || pkg == "none" {
             self.current_hwui = ts.hwui_for_mode(target_mode);
@@ -209,6 +354,8 @@ impl SystemState {
             Self::set_debug_prop_tracked("debug.graphics.game_default_frame_rate.disabled", "false");
             self.restore_refresh_override();
             self.restore_xos_cpu_boost();
+            self.apply_dnd(false);
+            self.apply_bg_constants(false);
             return;
         }
 
@@ -223,10 +370,14 @@ impl SystemState {
             (ts.hwui, ts.hint, ts.sf_adpf, u, rr, false)
         } else {
             let u = rule.uncap || cfg.global_uncap_60hz;
-            let b = match cfg.xos_cpu_boost.as_str() {
-                "GAME" => true,
-                "ESPORTS" => target_mode == "ESPORTS",
-                _ => false,
+            let b = if low_bat {
+                false
+            } else {
+                match cfg.xos_cpu_boost.as_str() {
+                    "GAME" => true,
+                    "ESPORTS" => target_mode == "ESPORTS",
+                    _ => false,
+                }
             };
             (ts.hwui_for_mode(target_mode), cfg.keep_adpf_enabled, cfg.enable_sf_adpf_hint, u, rule.rr.as_str(), b)
         };
@@ -247,6 +398,8 @@ impl SystemState {
             self.restore_refresh_override();
         }
         self.apply_xos_cpu_boost(want_boost);
+        self.apply_dnd(rule.dnd);
+        self.apply_bg_constants(cfg.enable_bg_constants);
 
         if is_root() && cfg.enable_task_priority {
             for pid in run_cmd("pidof", &[pkg]).split_whitespace() {
@@ -259,6 +412,8 @@ impl SystemState {
     pub fn full_rollback(&mut self) {
         self.restore_refresh_override();
         self.restore_xos_cpu_boost();
+        self.apply_dnd(false);
+        self.apply_bg_constants(false);
 
         let restore_setting = |ns: &str, key: &str| {
             let marker = format!("{}/{}.{}", MARKER_DIR, ns, key);
@@ -346,7 +501,6 @@ impl SystemState {
         cls: &str,
         last_trig: &str,
         pid: u32,
-        app_alive: bool,
     ) {
         let gm = self.probe_gm_api();
         let ts = cfg.resolve_ts(game);
@@ -364,13 +518,13 @@ impl SystemState {
         let b = |v: bool| if v { "1" } else { "0" };
 
         let status_txt = format!(
-            "version={}\nengine=rust\nis_root={}\ngm_api={}\ncontrol_mode={}\nprofile_mode={}\nactive_mode={}\nstate={}\nactive_game={}\nactive_game_label={}\nactive_class={}\nactive_cap=none\nactive_gm_mode=none\nhwui_pct={}\nadpf_hint={}\nsf_adpf={}\nuncap_60={}\nxos_cpu_boost={}\neff_cpu_boost={}\nnotif_src={}\napp_alive={}\nlive_sf_hz={}\nlive_fps={}\njank_pct={:.1}\nframe_p95_ms={:.1}\nrr_sys_mode={}\neff_rr={}\nrr_override={}\nts_mode={}\nts_sens={}\nts_rr={}\nts_hwui={}\nts_hint={}\nts_sf_adpf={}\nts_keep_uncap={}\nts_override_rr={}\nts_trim={}\neff_ts_src={}\neff_ts_sens={}\neff_ts_rr={}\neff_ts_hwui={}\nlast_trigger={}\nlast_trigger_label={}\nenable_idle_aot={}\nenable_sf_adpf={}\nkeep_adpf={}\nglobal_uncap={}\nenable_emu_mem={}\nenable_thermal_guard={}\nenable_live_fps={}\naot_status={}\ntemp_dc={}\nsoc_dc={}\ncpu_dc={}\ngpu_dc={}\nskin_dc={}\nboard_dc={}\nmali_throttle={}\nmali_throttle_max={}\nbat_level={}\npwr_mode={}\npwr_ma={}\npwr_mv={}\npwr_mw={}\npwr_w={}\nxos_bypass={}\nxos_rr_cap={}\nxos_game_mode={}\nxos_esports={}\ntran_cpupower={}\ncpu_l_mhz={}\ncpu_b_mhz={}\ncpu_p_mhz={}\nthermal_status={}\nthermal_sys={}\nthermal_chassis={}\nthermal_src={}\nthermal_tag={}\nthermal_label={}\ngames_active={}\ngames_xarena={}\nhud_mode={}\npid={}\nupdated_at={}\n",
+            "version={}\nengine=rust\nis_root={}\ngm_api={}\ncontrol_mode={}\nprofile_mode={}\nactive_mode={}\nstate={}\nactive_game={}\nactive_game_label={}\nactive_class={}\nactive_cap=none\nactive_gm_mode=none\nhwui_pct={}\nadpf_hint={}\nsf_adpf={}\nuncap_60={}\nxos_cpu_boost={}\neff_cpu_boost={}\neff_dnd={}\neff_bg_consts={}\nfg_watch={}\nnotif_src={}\nhud_interval={}\napp_alive=0\nlive_sf_hz={}\nlive_fps={}\njank_pct={:.1}\nframe_p95_ms={:.1}\nrr_sys_mode={}\neff_rr={}\nrr_override={}\nts_mode={}\nts_sens={}\nts_rr={}\nts_hwui={}\nts_hint={}\nts_sf_adpf={}\nts_keep_uncap={}\nts_override_rr={}\nts_trim={}\neff_ts_src={}\neff_ts_sens={}\neff_ts_rr={}\neff_ts_hwui={}\nlast_trigger={}\nlast_trigger_label={}\nenable_idle_aot={}\nenable_sf_adpf={}\nkeep_adpf={}\nglobal_uncap={}\nenable_emu_mem={}\nenable_thermal_guard={}\nenable_live_fps={}\nenable_bg_constants={}\naot_status={}\ntemp_dc={}\nsoc_dc={}\ncpu_dc={}\ngpu_dc={}\nskin_dc={}\nboard_dc={}\nmali_throttle={}\nmali_throttle_max={}\nbat_level={}\npwr_mode={}\npwr_ma={}\npwr_mv={}\npwr_mw={}\npwr_w={}\nxos_bypass={}\nxos_rr_cap={}\nxos_game_mode={}\nxos_esports={}\nlow_power={}\ntran_cpupower={}\ncpu_l_mhz={}\ncpu_b_mhz={}\ncpu_p_mhz={}\nthermal_status={}\nthermal_sys={}\nthermal_chassis={}\nthermal_src={}\nthermal_tag={}\nthermal_label={}\ngames_active={}\ngames_xarena={}\nhud_mode={}\npid={}\nupdated_at={}\n",
             MODULE_VER, root_i, b(gm), cfg.control_mode, cfg.profile_mode, active_mode, state,
             if game.is_empty() { "none" } else { game },
             if label.is_empty() { "none" } else { label },
             if cls.is_empty() { "NONE" } else { cls },
             self.current_hwui, self.eff_use_hint, self.eff_sf_adpf, b(self.eff_uncap),
-            cfg.xos_cpu_boost, b(self.eff_cpu_boost), cfg.notif_src, b(app_alive),
+            cfg.xos_cpu_boost, b(self.eff_cpu_boost), b(self.eff_dnd), b(self.eff_bg_consts), b(self.fg_watch_on), cfg.notif_src, cfg.hud_interval,
             t.live_sf_hz, t.live_fps, t.jank_pct, t.frame_p95_ms,
             t.rr_sys_mode, self.eff_rr, b(self.rr_override_on),
             cfg.ts_mode, cfg.ts_sens, cfg.ts_rr, cfg.ts_hwui,
@@ -378,10 +532,10 @@ impl SystemState {
             ts.src, ts.sens, ts.rr, ts.hwui, last_trig, trig_lbl,
             b(cfg.enable_idle_aot), b(cfg.enable_sf_adpf_hint), b(cfg.keep_adpf_enabled),
             b(cfg.global_uncap_60hz), b(cfg.enable_emu_mem_prep), b(cfg.enable_thermal_guard),
-            b(cfg.enable_live_fps), aot_st,
+            b(cfg.enable_live_fps), b(cfg.enable_bg_constants), aot_st,
             t.bat_temp_dc, t.soc_dc, t.cpu_dc, t.gpu_dc, t.skin_dc, t.board_dc,
             t.mali_throttle, t.mali_max, t.bat_level, t.pwr_mode, t.pwr_ma, t.pwr_mv, t.pwr_mw, t.pwr_w_str,
-            b(t.xos_bypass), b(t.xos_rr_cap), b(t.xos_game_mode), b(t.xos_esports), t.tran_cpupower,
+            b(t.xos_bypass), b(t.xos_rr_cap), b(t.xos_game_mode), b(t.xos_esports), b(t.sys_low_power), t.tran_cpupower,
             t.cpu_l_mhz, t.cpu_b_mhz, t.cpu_p_mhz,
             t.hal_tstat, t.hal_sys_tstat, t.hal_chassis_stat, t.hal_src, h_tag, t_lbl,
             gcount, xcount, cfg.hud_mode, pid, now_str
@@ -408,10 +562,16 @@ impl SystemState {
         j.bool("uncap_60", self.eff_uncap);
         j.str("xos_cpu_boost", &cfg.xos_cpu_boost);
         j.bool("eff_cpu_boost", self.eff_cpu_boost);
+        j.bool("eff_dnd", self.eff_dnd);
+        j.bool("eff_bg_consts", self.eff_bg_consts);
+        j.bool("fg_watch", self.fg_watch_on);
+        j.bool("enable_bg_constants", cfg.enable_bg_constants);
+        j.bool("low_power", t.sys_low_power);
         j.int("tran_cpupower", t.tran_cpupower as i64);
         j.str("notif_src", &cfg.notif_src);
         j.str("hud_mode", &cfg.hud_mode);
-        j.bool("app_alive", app_alive);
+        j.int("hud_interval", cfg.hud_interval);
+        j.bool("app_alive", false);
         j.int("live_sf_hz", t.live_sf_hz as i64);
         j.int("live_fps", t.live_fps as i64);
         j.num_f("jank_pct", t.jank_pct);
@@ -459,7 +619,8 @@ impl SystemState {
         j.uint("pid", pid as u64);
         j.str("updated_at", &now_str);
 
-        write_atomic(STATE_JSON_FILE, &j.finish());
+        let json_out = j.finish();
+        write_atomic(STATE_JSON_FILE, &json_out);
         chmod_world_readable(STATE_JSON_FILE);
     }
 }
@@ -597,8 +758,4 @@ pub fn art_boost_now() -> (usize, usize) {
     }
     write_aot_status(&format!("MANUAL:COMPILED={},CLEAN={}", compiled, skipped));
     (compiled, skipped)
-}
-
-pub fn resolve_class_for_ui(pkg: &str) -> String {
-    effective_class(pkg)
 }

@@ -77,10 +77,14 @@ public final class CyberTheme {
     }
 
     public GradientDrawable glassCard(float radiusPx, int strokeColor, int strokePx, boolean strong) {
-        GradientDrawable d = new GradientDrawable();
+        int base = strong ? 0xD80D111D : glassBg;
+        int top = strong ? 0xE6182038 : withAlpha(glassBg, Math.min(240, Color.alpha(glassBg) + 22));
+        GradientDrawable d = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] { top, base }
+        );
         d.setShape(GradientDrawable.RECTANGLE);
         d.setCornerRadius(radiusPx);
-        d.setColor(strong ? glassBgStrong : glassBg);
         d.setStroke(strokePx, strokeColor);
         return d;
     }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>GT 30 PRO CYBER PRIME v2.0.0 — CYBERxEVO</title>
+<title>GT 30 PRO CYBER PRIME v2.3.0 — CYBERxEVO</title>
 <link rel="stylesheet" href="/internal/insets.css">
 <style>
   :root {
@@ -645,7 +645,7 @@
 <span class="ascii-red">##      #   ## ## ##   ## #  </span><span class="ascii-green">//\\</span><span class="ascii-red"> ##    ###  ## ##</span>
 <span class="ascii-red"> ####   #   ####  #### ## ## </span><span class="ascii-green">    </span><span class="ascii-red"> ####   #    ### </span></pre>
   <div class="sub-bar">
-    <span>GT 30 PRO CYBER PRIME v2.0.0 // RUST</span>
+    <span>GT 30 PRO CYBER PRIME v2.3.0 // RUST</span>
     <span class="title-actions">
       <button id="themeQuickBtn" class="badge badge-theme" onclick="openThemeModal()">TEMA</button>
       <span class="badge badge-stable">RUST</span>
@@ -796,22 +796,20 @@
     </div>
     <div class="pill-row">
       <button id="hEVENT" class="btn btn-sm" onclick="setHudMode('EVENT')">EVENT</button>
-      <button id="hTOAST_60S" class="btn btn-sm" onclick="setHudMode('TOAST_60S')">TOAST 60s</button>
-      <button id="hHUD_60S" class="btn btn-sm" onclick="setHudMode('HUD_60S')">HUD 60s</button>
+      <button id="hTOAST_60S" class="btn btn-sm" onclick="setHudMode('TOAST_60S')">TOAST</button>
+      <button id="hHUD_60S" class="btn btn-sm" onclick="setHudMode('HUD_60S')">HUD LIVE</button>
       <button id="hOFF" class="btn btn-sm danger" onclick="setHudMode('OFF')">OFF</button>
     </div>
     <div class="cfg-row" style="margin-top:6px;margin-bottom:4px;">
       <div class="cfg-info">
-        <div class="cfg-name">Fuente de Notificación <button class="help-btn" onclick="openHelp('notifSrc')">?</button></div>
-        <div id="appAliveTxt" class="cfg-desc">Cyber Prime App: comprobando...</div>
+        <div class="cfg-name">Intervalo Notificación Shell <button class="help-btn" onclick="openHelp('hudInterval')">?</button></div>
+        <div class="cfg-desc">Frecuencia de refresco en vivo para TOAST / HUD LIVE (íconos integrados).</div>
       </div>
       <div class="cfg-ctrl">
-        <select id="notifSrcSel" class="select-box" onchange="setNotifSrc(this.value)">
-          <option value="AUTO">AUTO (App/Shell)</option>
-          <option value="APP">SOLO APP</option>
-          <option value="SHELL">SOLO SHELL</option>
-          <option value="BOTH">AMBAS</option>
-          <option value="OFF">OFF</option>
+        <select id="hudIntervalSel" class="select-box" onchange="setHudInterval(this.value)">
+          <option value="15">15s (Rápido)</option>
+          <option value="30">30s (Medio)</option>
+          <option value="60">60s (Ligero)</option>
         </select>
       </div>
     </div>
@@ -1075,18 +1073,45 @@
         <button id="optTGuard" class="btn btn-sm" onclick="toggleOpt('ENABLE_THERMAL_GUARD', 'thermalGuard')">ON</button>
       </div>
     </div>
+
+    <div class="cfg-row">
+      <div class="cfg-info">
+        <div class="cfg-name">Constantes Globales en Juego (Opcional) <button class="help-btn" onclick="openHelp('bgConstants')">?</button></div>
+        <div class="cfg-desc">Ajusta `activity_manager`, `job_scheduler` y `app_standby` solo durante partida (respaldo y rollback exacto).</div>
+      </div>
+      <div class="cfg-ctrl">
+        <button id="optBgConsts" class="btn btn-sm" onclick="toggleOpt('ENABLE_BG_CONSTANTS', 'bgConstants')">OFF</button>
+      </div>
+    </div>
   </div>
 
   <div class="card">
     <div class="card-title"><span>&gt;_ ACCIONES DEL MÓDULO</span></div>
     <div class="btn-grid">
       <button class="btn primary" onclick="compileGames()">[ART BOOST JUEGOS]</button>
+      <button class="btn" onclick="runIoBench()">[TEST I/O 1MB]</button>
       <button class="btn" onclick="reloadDaemon()">[RECARGAR CONFIG]</button>
       <button class="btn amber" onclick="restartDaemon()">[REINICIAR DAEMON]</button>
-      <button class="btn" onclick="loadSessionLog()">[HISTORIAL TÉRMICO]</button>
     </div>
-    <button class="btn btn-sm danger btn-full" onclick="clearConsole()">[LIMPIAR CONSOLA]</button>
+    <div class="btn-grid" style="margin-top:6px;">
+      <button class="btn btn-sm" onclick="loadSessionLog()">[HISTORIAL TÉRMICO]</button>
+      <button class="btn btn-sm danger" onclick="clearConsole()">[LIMPIAR CONSOLA]</button>
+    </div>
+    <div id="ioBenchTxt" class="hint-txt">Benchmark I/O 1 MB (/data/local/tmp): --</div>
     <div id="aotStateTxt" class="hint-txt">Estado AOT en reposo: --</div>
+  </div>
+
+  <div class="card cyan-accent">
+    <div class="card-title">
+      <span>&gt;_ RESPALDO / RESTAURACIÓN BASE64</span>
+      <button class="help-btn" onclick="openHelp('backupCfg')">?</button>
+    </div>
+    <textarea id="backupBox" class="text-input" rows="3" placeholder="Pulsa [EXPORTAR] para generar un código Base64 o pega aquí tu respaldo para restaurar..." style="resize:vertical;font-size:10px;margin-bottom:6px;"></textarea>
+    <div class="pill-row" style="grid-template-columns: repeat(3, 1fr);">
+      <button class="btn btn-sm primary" onclick="exportBackupB64()">[EXPORTAR]</button>
+      <button class="btn btn-sm" onclick="copyBackupB64()">[COPIAR]</button>
+      <button class="btn btn-sm amber" onclick="importBackupB64()">[RESTAURAR]</button>
+    </div>
   </div>
 
   <div class="card green-accent">
@@ -1106,7 +1131,7 @@
 <!-- SHARED LIVE CONSOLE -->
 <div class="card" style="margin-bottom:0;">
   <div class="card-title"><span>&gt;_ TERMINAL OUTPUT</span><span id="bridgeTag" style="color:var(--muted)">CYBERxEVO</span></div>
-  <div id="termLog" class="console-box">[BOOT] GT 30 PRO CYBER PRIME v2.0.0 (Rust) Console Ready.</div>
+  <div id="termLog" class="console-box">[BOOT] GT 30 PRO CYBER PRIME v2.3.0 (Rust + Event Watcher) Console Ready.</div>
 </div>
 
 <!-- INFO / EXPLANATION POPUP MODAL -->
@@ -1447,23 +1472,47 @@ const SENS_DESCRIPTIONS = {
 
 const DOCS = {
   overview: {
-    title: "Cómo funciona GT 30 PRO CYBER PRIME v2.0.0",
-    what: "Ahora impulsado por el demonio nativo en Rust (`cyber_prime_d`, ~500 KB ARM64) con telemetría JSON, `gfxinfo` P95/jank%, FPS `(BLAST)`, potencia `current_now`, relojes L/B/P, `XOS CPU Boost` (`tran_cpupower_mode`) y handoff inteligente hacia la app opcional **Cyber Prime**.",
-    why: "Cero errores de shell (`mksh`/`busybox`), mucho menor overhead, métricas más precisas y compatibilidad directa con el HUD flotante y notificaciones silenciosas nativas de la app Cyber Prime.",
-    safe: "Cero debloat: no desactiva apps ni servicios de XOS. Todo cambio usa respaldos en markers y se revierte al salir o desinstalar."
+    title: "Cómo funciona GT 30 PRO CYBER PRIME v2.2.0",
+    what: "Motor nativo en Rust (`cyber_prime_d`) con DND opcional por juego (`set_dnd`), preferencia de Hz por juego (`tran_refresh_mode` + `cmd display`), constantes globales opcionales en partida, respaldo Base64, test I/O 1MB, sync con Battery Saver, histéresis anti-rebote (180s), corte `<=15%` batería y HUD Shell (15/30/60s).",
+    why: "Solo incluye ajustes reales verificados en vivo en Infinix GT 30 Pro (`X6873` / XOS 16.3.0, Non-Root `uid=2000`), cero placebo y cero debloat.",
+    safe: "Todo cambio usa respaldos en markers (incluyendo `settings delete` para claves `null`) y se revierte al salir o desinstalar."
+  },
+  bgConstants: {
+    title: "Constantes Globales en Modo Juego (Tríada Android)",
+    what: "Durante una partida ajusta de forma conservadora `activity_manager_constants`, `job_scheduler_constants` y `app_standby_constants` (verificado `PUT_RC=0` en `uid=2000`) para reducir tareas pesadas en segundo plano sin tocar llamadas ni mensajería.",
+    why: "Ayuda a mantener más estables los FPS y la memoria libre en juegos exigentes y emuladores.",
+    safe: "OFF por defecto. Respalda los valores exactos (marcando `null` para restaurar con `settings delete`) y los revierte al salir del juego, al reiniciar o desinstalar."
+  },
+  ruleDnd: {
+    title: "No Molestar (DND) por Juego (cmd notification set_dnd)",
+    what: "Activa `set_dnd priority` solo mientras este juego esté abierto y lo apaga (`off`) al salir. Si ya tenías DND activado manualmente antes de abrir el juego, lo respeta y no lo toca.",
+    why: "Alternativa ligera por juego si no utilizas el DND integrado de XArena.",
+    safe: "Respaldado mediante marcador `dnd_active`; rollback automático al cerrar, reiniciar o desinstalar."
+  },
+  backupCfg: {
+    title: "Respaldo y Restauración Base64",
+    what: "Exporta `config.conf`, `game_rules.conf`, `game_ts_rules.conf` y `game_labels.conf` en un único código Base64 copiable e importa con validación de cabecera `CYBER_PRIME_BACKUP_V1`.",
+    why: "Permite guardar o compartir tu configuración exacta al actualizar o reinstalar el módulo sin perder tus reglas por juego.",
+    safe: "Procesado 100% en memoria en Rust (sin ejecutar comandos shell ni sobrescribir archivos del sistema)."
+  },
+  ioBench: {
+    title: "Benchmark Rápido I/O 1 MB (/data/local/tmp)",
+    what: "Escribe y lee un archivo temporal de 1 MB con `fsync` real, mide latencia/velocidad en MB/s y lo borra inmediatamente.",
+    why: "Útil para comprobar la fluidez de almacenamiento antes de jugar emuladores pesados (`Winlator`, `GameNative`, `Crysis 2`).",
+    safe: "No toca `/sys/block/sda/device/life_time` (bloqueado en `uid=2000`) y no deja archivos residuales."
   },
   xosCpuBoost: {
     title: "XOS CPU Boost (settings system tran_cpupower_mode)",
     what: "Activa el ajuste nativo real de Transsion/Infinix XOS (`tran_cpupower_mode=1`). Verificado en partida real de Blood Strike: clava el clúster Little en 2,200 MHz (9/9 muestras) y mantiene Big cerca de 2.6 GHz con ~+0.4W extra.",
     why: "Elimina caídas agresivas de frecuencia del clúster Little (de 700–1200 MHz a 2200 MHz fijos) en juegos competitivos.",
-    safe: "Respaldado en `markers/system.tran_cpupower_mode`. Se apaga automáticamente al entrar en THERMAL_SAFE, BatBaja, salir del juego, reiniciar o desinstalar.",
+    safe: "Respaldado en `markers/system.tran_cpupower_mode`. Se apaga automáticamente al entrar en THERMAL_SAFE, batería <= 15% (incluso en MANUAL sin AC/Bypass), salir del juego, reiniciar o desinstalar.",
     warn: true
   },
-  notifSrc: {
-    title: "Fuente de Notificación (App Cyber Prime vs Shell)",
-    what: "En `AUTO`, si la app opcional **Cyber Prime** está activa (heartbeat `app_alive.ts`), el motor Rust silencia automáticamente `shell_cmd` para que no recibas notificaciones duplicadas. También puedes forzar `SOLO APP`, `SOLO SHELL`, `AMBAS` o `OFF`.",
-    why: "La app Cyber Prime usa su propio `NotificationChannel` 100% silencioso sin depender de Termux:API.",
-    safe: "Si cierras o desinstalas la app en modo AUTO, vuelve automáticamente a las notificaciones del módulo."
+  hudInterval: {
+    title: "Intervalo de Notificación Shell (15s / 30s / 60s)",
+    what: "Define cada cuántos segundos se actualiza la notificación shell `HUD LIVE` o el pulso silencioso `TOAST` durante la partida (sin necesidad de app companion).",
+    why: "15s te da lectura casi en vivo de FPS, P95, temperaturas y Watts; 60s minimiza aún más los procesos en segundo plano.",
+    safe: "Los íconos oficiales Cyber Prime van embebidos dentro de `cyber_prime_d`. Recuerda silenciar el canal `shell_cmd` para que no suene."
   },
   powerCpu: {
     title: "Potencia Real (W/mA), Relojes CPU y Banderas XOS",
@@ -1522,9 +1571,9 @@ const DOCS = {
   },
   hudControl: {
     title: "Modos de Notificación / HUD en Juego",
-    what: "EVENT manda 1 alerta al entrar y solo avisa si cambia de fase térmica. TOAST 60s muestra aviso silencioso flotante cada minuto. HUD 60s refresca la barra cada 60s. OFF desactiva avisos.",
-    why: "Te muestra en vivo SoC, GPU, Skin, Batería, FPS reales, Hz, UI-CPU y el motivo claro de THERMAL_SAFE ([Por:TempBat], [Por:Skin], etc.).",
-    safe: "Si usas HUD 60s sin Termux:API, toca [SILENCIAR CANAL SHELL] para que Android no emita sonido."
+    what: "EVENT manda 1 alerta al entrar y solo avisa si cambia de fase térmica. TOAST muestra un pulso flotante silencioso cada 15/30/60s. HUD LIVE refresca la notificación con íconos Cyber Prime cada 15/30/60s. OFF desactiva avisos.",
+    why: "Te muestra en vivo SoC, GPU, Skin, Batería, FPS reales, P95, Jank%, Hz, UI-CPU, Watts, relojes L/B/P y el motivo de THERMAL_SAFE ([Por:TempBat], [Por:Skin], etc.).",
+    safe: "Si usas HUD LIVE sin Termux:API, toca [SILENCIAR CANAL SHELL EN ANDROID] para que no emita sonido."
   },
   tsOverview: {
     title: "Pre-Configurador Global de THERMAL_SAFE",
@@ -1602,10 +1651,10 @@ const DOCS = {
     safe: "No recorta FPS de golpe, solo ajusta la curva térmica y prepara RAM en EMU."
   },
   ruleRr: {
-    title: "Tasa de Refresco por Juego (tran_refresh_mode)",
-    what: "Fija temporalmente el refresco de pantalla (`60`, `90`, `120` o `144 Hz`) solo mientras este juego esté en primer plano.",
-    why: "Útil para fijar 120/144 Hz en shooters o 90 Hz estables en RPG pesados.",
-    safe: "Si fijas 120 Hz aquí y quieres que THERMAL_SAFE los reduzca a 90 Hz al calentarse, activa 'Bajar con T-SAFE' en su botón [T-SAFE] o en [02] T-SAFE.",
+    title: "Tasa de Refresco por Juego (tran_refresh_mode + cmd display)",
+    what: "Fija el refresco estrictamente mientras este juego está en primer plano (`60`, `90`, `120` o `144 Hz`) usando `tran_refresh_mode` junto con `cmd display set-user-preferred-display-mode` (float exacto de `dumpsys display`). Nota honesta: en XOS 16.3.0 sin Root es una *preferencia*, no un bloqueo duro (`SurfaceFlinger 1035` requiere Root).",
+    why: "Útil para pedir 120/144 Hz en shooters o 90 Hz estables en RPG pesados sin forzar Hz fijos globalmente.",
+    safe: "Nunca cambia Hz en reposo. Al salir del juego restaura tu valor exacto y ejecuta `clear-user-preferred-display-mode`.",
     warn: true
   },
   ruleUncap: {
@@ -1660,8 +1709,8 @@ const DOCS = {
   },
   thermalGuard: {
     title: "Guardián Térmico de Emergencia en Modo MANUAL",
-    what: "Si fijas modo MANUAL:ESPORTS y las temperaturas alcanzan nivel de emergencia real (Batería >= 45°C, Skin >= 51°C, SoC >= 100°C o HAL Chasis >= SEVERE), fuerza THERMAL_SAFE.",
-    why: "Evita que un olvido en modo manual sobrecaliente la batería o chasis.",
+    what: "Si fijas modo MANUAL:ESPORTS y las temperaturas alcanzan nivel de emergencia real (Batería >= 45°C, Skin >= 51°C, SoC >= 100°C o HAL Chasis >= SEVERE), fuerza THERMAL_SAFE con histéresis anti-rebote (mínimo 180s y enfriamiento bajo 42°C Bat / 47.5°C Skin / 94°C SoC).",
+    why: "Evita que un olvido en modo manual sobrecaliente la batería o chasis, y elimina el vaivén constante entre ESPORTS y THERMAL_SAFE.",
     safe: "Altamente recomendado dejarlo en ON."
   },
   artBoostNow: {
@@ -1686,8 +1735,8 @@ const MANUAL_ITEMS = [
     b: "Sin Root (`uid=2000`), el GT 30 Pro expone el consumo instantáneo (`current_now`, `-W` = drenando, `+W` = cargando, `0.0W` = Bypass), las frecuencias en vivo de los 3 clústeres (`L/B/P MHz`) y las banderas pasivas `os_bypass_status`, `tran_high_temperature_limit_refresh_rate` (`[XOS-RR-CAP]`) y `transsion_game_mode` (`XArena`). Nota: el cooling device `devfreq-13000000.mali` suele reportar `0/64` en XOS 16.3.0 y se muestra como telemetría pasiva."
   },
   {
-    t: "4. Telemetría real de FPS (BLAST, avg/p5/min) e Historial completo",
-    b: "Prioriza las capas `(BLAST)` y `SurfaceView` en `dumpsys SurfaceFlinger --latency`. Al cerrar cada partida registra tiempos exactos por delta real `dt` (`E/S/TS`), perfil T-SAFE, cadena completa de disparadores (`trig=TempBat>Skin`), rango de Hz, FPS `avg/p5:X/min:Y` (separa menús/cargas del combate real), consumo medio en Watts (`pwr=BAT(-4.6W)`) y `xos_cap=1`."
+    t: "4. Telemetría real de FPS (BLAST, mediana P95, jank% promedio) e Historial v2.1.0",
+    b: "Prioriza las capas `(BLAST)` y `SurfaceView` en `dumpsys SurfaceFlinger --latency`. Al cerrar cada partida registra tiempos por delta `dt` (`E/S/TS`), dispara alerta única si juegas en carga AC caliente (>=39°C sin Bypass), filtra menús/lobbies en COMP (>=40 FPS) cuando aplica y guarda mediana `p95` y `jank%` promedio de toda la sesión."
   },
   {
     t: "5. ¿Cuál es el valor real de fábrica de UI-CPU HWUI y qué hace?",
@@ -1961,16 +2010,17 @@ function switchTab(id, btn) {
   if (id === "tools") loadSessionLog();
 }
 
-function updateHudHint(hud, hasTermux) {
+function updateHudHint(hud, hasTermux, hudInt) {
   const el = document.getElementById("hudHint");
+  const iv = hudInt || "60";
   if (hasTermux) {
-    el.textContent = "Termux:API detectado -> Notificación permanente 100% silenciosa activa.";
+    el.textContent = "Termux:API detectado -> Notificación permanente 100% silenciosa activa (cada " + iv + "s en HUD LIVE).";
     return;
   }
   const hints = {
-    EVENT: "EVENT: 1 alerta al entrar + solo si cambia modo térmico (cero sonido cada 60s).",
-    TOAST_60S: "TOAST 60s: 1 notificación fija + pulso Toast 100% mudo cada 60s.",
-    HUD_60S: "HUD 60s: Refresca la notificación cada 60s (usa el botón de arriba para silenciar shell_cmd).",
+    EVENT: "EVENT: 1 alerta al entrar + solo si cambia modo térmico (cero sonido repetitivo).",
+    TOAST_60S: "TOAST (" + iv + "s): 1 notificación fija + pulso Toast 100% mudo cada " + iv + "s.",
+    HUD_60S: "HUD LIVE (" + iv + "s): Refresca la notificación con íconos Cyber Prime cada " + iv + "s (silencia shell_cmd arriba).",
     OFF: "OFF: Notificaciones en juego desactivadas por completo."
   };
   el.textContent = hints[hud] || hints.EVENT;
@@ -2343,10 +2393,18 @@ async function refreshStatus() {
   const xosByp = (kv.live_xos_bypass === "1" || kv.xos_bypass === "1");
   const xosGm = (kv.live_xos_game_mode === "1" || kv.xos_game_mode === "1");
   const xosEsp = (kv.live_xos_esports === "1" || kv.xos_esports === "1");
+  const sysSaver = (kv.live_low_power === "1" || kv.low_power === "1");
+  const effDnd = (kv.eff_dnd === "1");
+  const effBg = (kv.eff_bg_consts === "1");
+  const fgEvt = (kv.live_fg_watch === "1" || kv.fg_watch === "1");
   const effBoost = (kv.eff_cpu_boost === "1" || kv.live_tran_cpupower === "1");
   const xosTags = [];
   if (xosByp) xosTags.push("BYPASS");
+  if (fgEvt) xosTags.push("FG:EVT");
+  if (sysSaver) xosTags.push("[SAVER]");
   if (effBoost) xosTags.push("[BOOST]");
+  if (effDnd) xosTags.push("[DND]");
+  if (effBg) xosTags.push("[BG]");
   if (xosEsp) xosTags.push("XA:ESP");
   else if (xosGm) xosTags.push("XA:ON");
   if (xosRrCap) xosTags.push("[XOS-RR-CAP]");
@@ -2367,8 +2425,9 @@ async function refreshStatus() {
       : "--";
   }
   document.getElementById("ctrlHint").textContent = ctrl === "AUTO" ? "AUTO (" + effSens + (effSrc === "GAME" ? "·Juego" : "") + ")" : "LOCK:" + prof;
-  document.getElementById("hudLabel").textContent = hud;
-  updateHudHint(hud, kv.termux_api === "1");
+  const hudInt = String(kv.HUD_INTERVAL || kv.hud_interval || "60");
+  document.getElementById("hudLabel").textContent = hud + (hud === "HUD_60S" || hud === "TOAST_60S" ? " (" + hudInt + "s)" : "");
+  updateHudHint(hud, kv.termux_api === "1", hudInt);
 
   const boostMode = kv.XOS_CPU_BOOST || kv.xos_cpu_boost || "OFF";
   document.getElementById("boostLabel").textContent = boostMode;
@@ -2379,12 +2438,8 @@ async function refreshStatus() {
   const bb = document.getElementById("b" + boostMode);
   if (bb) bb.classList.add("selected");
 
-  const nSrc = kv.NOTIF_SRC || kv.notif_src || "AUTO";
-  const nsSel = document.getElementById("notifSrcSel");
-  if (nsSel) nsSel.value = nSrc;
-  const appOn = (kv.live_app_alive === "1" || kv.app_alive === "1");
-  const aaEl = document.getElementById("appAliveTxt");
-  if (aaEl) aaEl.textContent = appOn ? "Cyber Prime App: ACTIVA (canal nativo)" : "Cyber Prime App: no detectada (usando Shell si AUTO)";
+  const hiSel = document.getElementById("hudIntervalSel");
+  if (hiSel) hiSel.value = (hudInt === "15" || hudInt === "30" || hudInt === "60") ? hudInt : "60";
 
   ["btnAuto", "btnEsports", "btnBalanced", "btnThermal"].forEach((id) => {
     document.getElementById(id).classList.remove("selected");
@@ -2408,6 +2463,7 @@ async function refreshStatus() {
   setOptBtn("optIdleAot", kv.ENABLE_IDLE_AOT || kv.enable_idle_aot || "1");
   setOptBtn("optEmuMem", kv.ENABLE_EMU_MEM_PREP || kv.enable_emu_mem || "1");
   setOptBtn("optTGuard", kv.ENABLE_THERMAL_GUARD || kv.enable_thermal_guard || "1");
+  setOptBtn("optBgConsts", kv.ENABLE_BG_CONSTANTS || kv.enable_bg_constants || "0");
   document.getElementById("aotStateTxt").textContent = "Estado AOT en reposo: " + (kv.aot_status || "READY");
 }
 
@@ -2457,17 +2513,17 @@ async function setCpuBoost(mode) {
   notifyChange("xosCpuBoost", "XOS_CPU_BOOST = " + mode);
 }
 
-async function setNotifSrc(src) {
-  logTerm("> Fuente de notificación -> " + src);
-  const res = await execShell(CTL + " notif_src " + src);
+async function setHudInterval(sec) {
+  logTerm("> Intervalo notificación Shell -> " + sec + "s");
+  const res = await execShell(CTL + " hud_interval " + sec);
   if (res.code !== 0 && !res.stdout) {
-    logTerm("ERROR: " + (res.stderr || "error en NotifSrc"), true);
+    logTerm("ERROR: " + (res.stderr || "error en hud_interval"), true);
     return;
   }
   const out = res.stdout.trim() || "OK";
   logTerm(out);
   await refreshStatus();
-  notifyChange("notifSrc", "NOTIF_SRC = " + src);
+  notifyChange("hudInterval", "HUD_INTERVAL = " + sec + "s");
 }
 
 async function toggleOpt(optKey, docKey) {
@@ -2478,7 +2534,8 @@ async function toggleOpt(optKey, docKey) {
     GLOBAL_UNCAP_60HZ: liveConfig.GLOBAL_UNCAP_60HZ || liveConfig.global_uncap || "0",
     ENABLE_IDLE_AOT: liveConfig.ENABLE_IDLE_AOT || liveConfig.enable_idle_aot || "1",
     ENABLE_EMU_MEM_PREP: liveConfig.ENABLE_EMU_MEM_PREP || liveConfig.enable_emu_mem || "1",
-    ENABLE_THERMAL_GUARD: liveConfig.ENABLE_THERMAL_GUARD || liveConfig.enable_thermal_guard || "1"
+    ENABLE_THERMAL_GUARD: liveConfig.ENABLE_THERMAL_GUARD || liveConfig.enable_thermal_guard || "1",
+    ENABLE_BG_CONSTANTS: liveConfig.ENABLE_BG_CONSTANTS || liveConfig.enable_bg_constants || "0"
   };
   const nextVal = (curMap[optKey] === "1") ? "0" : "1";
   logTerm("> Cambiando " + optKey + " -> " + nextVal);
@@ -2529,7 +2586,8 @@ async function loadApps() {
           down: p[3] || "off",
           rr: p[4] || "off",
           uncap: p[5] || "0",
-          aot: p[6] || "1"
+          aot: p[6] || "1",
+          dnd: p[7] || "0"
         };
       }
     } else if (sec === "ts") {
@@ -2602,7 +2660,7 @@ function renderApps() {
   filtered.slice(0, 150).forEach((pkg) => {
     const isAct = activeGamesSet.has(pkg);
     const isXa = xarenaGamesSet.has(pkg);
-    const rule = gameRulesMap[pkg] || { cls: "AUTO", fps: "off", down: "off", rr: "off", uncap: "0", aot: "1" };
+    const rule = gameRulesMap[pkg] || { cls: "AUTO", fps: "off", down: "off", rr: "off", uncap: "0", aot: "1", dnd: "0" };
     const tsRule = gameTsRulesMap[pkg];
     const friendly = gameLabelsMap[pkg] || "";
 
@@ -2653,42 +2711,49 @@ function renderApps() {
       const clsSel = makeSelect(
         [["AUTO", "Class:AUTO"], ["COMP", "Class:COMP"], ["HEAVY", "Class:HEAVY"], ["EMU", "Class:EMU"]],
         rule.cls,
-        (v) => saveRule(pkg, v, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, rrSel.value, uncapSel.value, aotSel.value, "ruleClass")
+        (v) => saveRule(pkg, v, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, rrSel.value, uncapSel.value, aotSel.value, dndSel.value, "ruleClass")
       );
       ctrls.appendChild(clsSel);
 
       const rrSel = makeSelect(
         [["off", "Hz:Sistema"], ["144", "Hz:144"], ["120", "Hz:120"], ["90", "Hz:90"], ["60", "Hz:60"]],
         rule.rr,
-        (v) => saveRule(pkg, clsSel.value, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, v, uncapSel.value, aotSel.value, "ruleRr")
+        (v) => saveRule(pkg, clsSel.value, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, v, uncapSel.value, aotSel.value, dndSel.value, "ruleRr")
       );
       ctrls.appendChild(rrSel);
 
       const uncapSel = makeSelect(
         [["0", "60Hz:Cap"], ["1", "60Hz:Uncap"]],
         rule.uncap,
-        (v) => saveRule(pkg, clsSel.value, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, rrSel.value, v, aotSel.value, "ruleUncap")
+        (v) => saveRule(pkg, clsSel.value, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, rrSel.value, v, aotSel.value, dndSel.value, "ruleUncap")
       );
       ctrls.appendChild(uncapSel);
 
       const aotSel = makeSelect(
         [["1", "AOT:ON"], ["0", "AOT:OFF"]],
         rule.aot,
-        (v) => saveRule(pkg, clsSel.value, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, rrSel.value, uncapSel.value, v, "ruleAot")
+        (v) => saveRule(pkg, clsSel.value, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, rrSel.value, uncapSel.value, v, dndSel.value, "ruleAot")
       );
       ctrls.appendChild(aotSel);
+
+      const dndSel = makeSelect(
+        [["0", "DND:OFF"], ["1", "DND:ON"]],
+        rule.dnd || "0",
+        (v) => saveRule(pkg, clsSel.value, gmApiSupported ? fpsSel.value : rule.fps, gmApiSupported ? downSel.value : rule.down, rrSel.value, uncapSel.value, aotSel.value, v, "ruleDnd")
+      );
+      ctrls.appendChild(dndSel);
 
       let fpsSel, downSel;
       if (gmApiSupported) {
         fpsSel = makeSelect(
           [["off", "FPS:Auto"], ["60", "FPS:60"], ["90", "FPS:90"], ["120", "FPS:120"]],
           rule.fps,
-          (v) => saveRule(pkg, clsSel.value, v, downSel.value, rrSel.value, uncapSel.value, aotSel.value, "gamesTab")
+          (v) => saveRule(pkg, clsSel.value, v, downSel.value, rrSel.value, uncapSel.value, aotSel.value, dndSel.value, "gamesTab")
         );
         downSel = makeSelect(
           [["off", "Res:100%"], ["0.90", "Res:90%"], ["0.85", "Res:85%"], ["0.75", "Res:75%"], ["0.70", "Res:70%"]],
           rule.down,
-          (v) => saveRule(pkg, clsSel.value, fpsSel.value, v, rrSel.value, uncapSel.value, aotSel.value, "gamesTab")
+          (v) => saveRule(pkg, clsSel.value, fpsSel.value, v, rrSel.value, uncapSel.value, aotSel.value, dndSel.value, "gamesTab")
         );
         ctrls.appendChild(fpsSel);
         ctrls.appendChild(downSel);
@@ -2742,19 +2807,19 @@ async function submitGameName() {
   await loadApps();
 }
 
-async function saveRule(pkg, cls, fps, down, rr, uncap, aot, docKey) {
-  logTerm("> Regla " + pkg + " -> class=" + cls + " rr=" + rr + " uncap=" + uncap + " aot=" + aot);
-  const cmd = [CTL, "set_rule", pkg, cls, fps, down, rr, uncap, aot].join(" ");
+async function saveRule(pkg, cls, fps, down, rr, uncap, aot, dnd, docKey) {
+  logTerm("> Regla " + pkg + " -> class=" + cls + " rr=" + rr + " uncap=" + uncap + " aot=" + aot + " dnd=" + dnd);
+  const cmd = [CTL, "set_rule", pkg, cls, fps, down, rr, uncap, aot, dnd].join(" ");
   const res = await execShell(cmd);
   const out = res.stdout.trim() || res.stderr || "OK";
   logTerm(out);
-  if (cls === "AUTO" && fps === "off" && down === "off" && rr === "off" && uncap === "0" && aot === "1") {
+  if (cls === "AUTO" && fps === "off" && down === "off" && rr === "off" && uncap === "0" && aot === "1" && dnd === "0") {
     delete gameRulesMap[pkg];
   } else {
-    gameRulesMap[pkg] = { cls, fps, down, rr, uncap, aot };
+    gameRulesMap[pkg] = { cls, fps, down, rr, uncap, aot, dnd };
   }
   await refreshStatus();
-  notifyChange(docKey || "gamesTab", pkg + " -> Class:" + cls + " | Hz:" + (rr === "off" ? "Sistema" : rr) + " | Uncap:" + (uncap === "1" ? "ON" : "OFF") + " | AOT:" + (aot === "1" ? "ON" : "OFF"));
+  notifyChange(docKey || "gamesTab", pkg + " -> Class:" + cls + " | Hz:" + (rr === "off" ? "Sistema" : rr) + " | Uncap:" + (uncap === "1" ? "ON" : "OFF") + " | AOT:" + (aot === "1" ? "ON" : "OFF") + " | DND:" + (dnd === "1" ? "ON" : "OFF"));
 }
 
 async function toggleGame(pkg, add) {
@@ -2789,6 +2854,66 @@ async function compileGames() {
   logTerm(out);
   await refreshStatus();
   notifyChange("artBoostNow", out);
+}
+
+async function runIoBench() {
+  logTerm("> Ejecutando benchmark rápido I/O 1 MB (/data/local/tmp)...");
+  const res = await execShell(CTL + " io_bench", 15000);
+  const out = res.stdout.trim() || res.stderr || "Error.";
+  logTerm(out, res.code !== 0);
+  const el = document.getElementById("ioBenchTxt");
+  if (el) el.textContent = "Benchmark I/O 1 MB: " + out.replace(/^OK:IO_1MB\s*/, "");
+  notifyChange("ioBench", out);
+}
+
+async function exportBackupB64() {
+  logTerm("> Exportando configuración a Base64...");
+  const res = await execShell(CTL + " export_cfg", 15000);
+  const out = res.stdout.trim() || "";
+  if (out.startsWith("OK:B64=")) {
+    const b64 = out.slice(7).trim();
+    document.getElementById("backupBox").value = b64;
+    logTerm("OK: Respaldo Base64 generado (" + b64.length + " chars).");
+    notifyChange("backupCfg", "Respaldo listo (" + b64.length + " caracteres). Pulsa [COPIAR] para guardarlo.");
+  } else {
+    logTerm("ERROR exportando Base64: " + (out || res.stderr), true);
+  }
+}
+
+async function copyBackupB64() {
+  const box = document.getElementById("backupBox");
+  if (!box.value.trim()) {
+    logTerm("Nada que copiar: pulsa [EXPORTAR] primero.", true);
+    return;
+  }
+  box.select();
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(box.value.trim());
+    } else {
+      document.execCommand("copy");
+    }
+    logTerm("OK: Código Base64 copiado al portapapeles.");
+  } catch (_) {
+    logTerm("Selecciona y copia manualmente desde el recuadro.");
+  }
+}
+
+async function importBackupB64() {
+  const raw = (document.getElementById("backupBox").value || "").replace(/\s+/g, "");
+  if (!raw || !/^[A-Za-z0-9+/=]+$/.test(raw)) {
+    logTerm("ERROR: Código Base64 inválido o vacío.", true);
+    return;
+  }
+  logTerm("> Restaurando configuración desde Base64...");
+  const res = await execShell(CTL + " import_cfg " + raw, 15000);
+  const out = res.stdout.trim() || res.stderr || "Error.";
+  logTerm(out, res.code !== 0 || !out.startsWith("OK:"));
+  if (out.startsWith("OK:")) {
+    await refreshStatus();
+    if (installedApps.length > 0) await loadApps();
+    notifyChange("backupCfg", "Restauración completada: " + out);
+  }
 }
 
 async function reloadDaemon() {

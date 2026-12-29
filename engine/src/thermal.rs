@@ -1,7 +1,9 @@
-//! Calibrated MT6897 ThermalHAL AIDL 3 state machine (EMERG_* > LOW_BAT, GPU hysteresis, anti-spike 24s).
+//! Calibrated MT6897 ThermalHAL AIDL 3 state machine (EMERG_* > LOW_BAT, GPU hysteresis,
+//! anti-spike 24s, and MANUAL anti-bounce cooldown 180s + cooling margin).
 
 use crate::config::{Config, EffTsParams};
 use crate::telemetry::Telemetry;
+use crate::util::now_epoch;
 
 pub fn trigger_pretty(code: &str) -> &'static str {
     match code {
@@ -27,6 +29,7 @@ pub struct ThermalEngine {
     pub guard_streak: i32,
     pub last_trigger: String,
     pub prev_soc_dc: i32,
+    pub emerg_until_ts: i64,
 }
 
 impl ThermalEngine {
@@ -36,6 +39,7 @@ impl ThermalEngine {
             guard_streak: 0,
             last_trigger: "NONE".into(),
             prev_soc_dc: 0,
+            emerg_until_ts: 0,
         }
     }
 
@@ -44,6 +48,7 @@ impl ThermalEngine {
         self.guard_streak = 0;
         self.last_trigger = "NONE".into();
         self.prev_soc_dc = 0;
+        self.emerg_until_ts = 0;
     }
 
     pub fn compute_target(
@@ -63,25 +68,50 @@ impl ThermalEngine {
 
         if cfg.control_mode == "MANUAL" {
             if cfg.enable_thermal_guard {
-                if t.bat_temp_dc >= 450 {
-                    self.last_trigger = "EMERG_BAT".into();
-                    return "THERMAL_SAFE".into();
+                let now = now_epoch();
+                let emerg_trig = if t.bat_temp_dc >= 450 {
+                    Some("EMERG_BAT")
                 } else if t.skin_dc >= 510 {
-                    self.last_trigger = "EMERG_SKIN".into();
-                    return "THERMAL_SAFE".into();
+                    Some("EMERG_SKIN")
                 } else if t.soc_dc >= 1000 {
-                    self.last_trigger = "EMERG_SOC".into();
-                    return "THERMAL_SAFE".into();
+                    Some("EMERG_SOC")
                 } else if t.hal_chassis_stat >= 3 {
-                    self.last_trigger = "HAL_SEV".into();
+                    Some("HAL_SEV")
+                } else {
+                    None
+                };
+
+                if let Some(code) = emerg_trig {
+                    self.last_trigger = code.into();
+                    self.emerg_until_ts = now + 180;
                     return "THERMAL_SAFE".into();
                 }
+
+                // Anti-bounce hysteresis: hold THERMAL_SAFE for >= 180s AND until cooled well below emerg limits
+                if self.emerg_until_ts > 0 {
+                    let cooled = (t.bat_temp_dc == 0 || t.bat_temp_dc <= 420)
+                        && (t.skin_dc == 0 || t.skin_dc <= 475)
+                        && (t.soc_dc == 0 || t.soc_dc <= 940)
+                        && t.hal_chassis_stat < 2;
+                    if now < self.emerg_until_ts || !cooled {
+                        self.last_trigger = if !prev_trig.is_empty() && prev_trig != "NONE" {
+                            prev_trig
+                        } else {
+                            "COOLING".into()
+                        };
+                        return "THERMAL_SAFE".into();
+                    }
+                    self.emerg_until_ts = 0;
+                }
+            } else {
+                self.emerg_until_ts = 0;
             }
             if cfg.profile_mode == "THERMAL_SAFE" {
                 self.last_trigger = "MANUAL".into();
             }
             return cfg.profile_mode.clone();
         }
+        self.emerg_until_ts = 0;
 
         // Base ESPORTS -> SUSTAINED thresholds (COMP, on BAT)
         let (mut t_sust_bat, mut t_rec_esp_bat) = (395, 380);

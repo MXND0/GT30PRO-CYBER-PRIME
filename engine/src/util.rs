@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub const MODULE_VER: &str = "2.0.0";
+pub const MODULE_VER: &str = "2.3.0";
 pub const STATE_DIR: &str = "/data/local/tmp/cyber_prime";
 pub const MARKER_DIR: &str = "/data/local/tmp/cyber_prime/markers";
 pub const CONFIG_FILE: &str = "/data/local/tmp/cyber_prime/config.conf";
@@ -23,19 +23,17 @@ pub const GAME_LABELS: &str = "/data/local/tmp/cyber_prime/game_labels.conf";
 pub const AOT_STAMPS: &str = "/data/local/tmp/cyber_prime/aot_stamps.conf";
 pub const AOT_STATUS_FILE: &str = "/data/local/tmp/cyber_prime/aot_status.txt";
 pub const USER_SD_GAMES: &str = "/storage/emulated/0/Download/CYBER_PRIME_games.txt";
-pub const TOUCHED_GAMES: &str = "/data/local/tmp/cyber_prime/touched_games.txt";
-pub const TOUCHED_INTERV: &str = "/data/local/tmp/cyber_prime/touched_interventions.txt";
-pub const TOUCHED_TEMP_INTERV: &str = "/data/local/tmp/cyber_prime/touched_temp_interventions.txt";
 pub const SESSION_LOG: &str = "/data/local/tmp/cyber_prime/session_log.txt";
 pub const PID_FILE: &str = "/data/local/tmp/cyber_prime/service.pid";
+pub const FG_WATCH_DEX_PATH: &str = "/data/local/tmp/cyber_prime/fg_watch.dex";
+pub const FG_WATCH_PID_FILE: &str = "/data/local/tmp/cyber_prime/fg_watch.pid";
 pub const RELOAD_FLAG: &str = "/data/local/tmp/cyber_prime/reload.flag";
 pub const RESCAN_FLAG: &str = "/data/local/tmp/cyber_prime/rescan.flag";
 pub const STATUS_FILE: &str = "/data/local/tmp/cyber_prime/status.txt";
 pub const STATE_JSON_FILE: &str = "/data/local/tmp/cyber_prime/state.json";
-pub const APP_HEARTBEAT_FILE: &str = "/data/local/tmp/cyber_prime/app_alive.ts";
-pub const MODDIR_FILE: &str = "/data/local/tmp/cyber_prime/moddir.txt";
-pub const NOTIF_TAG_SYS: &str = "gt30pro_cyber_prime_v1";
 pub const NOTIF_TAG_LIVE: &str = "gt30pro_cyber_prime_live";
+pub const NOTIF_ICON_SMALL: &str = "/data/local/tmp/cyber_prime/notif_small.png";
+pub const NOTIF_ICON_LARGE: &str = "/data/local/tmp/cyber_prime/notif_large.png";
 pub const TERMUX_NOTIF_ID: &str = "3030";
 pub const BRAND_TITLE: &str = "GT 30 PRO CYBER PRIME";
 
@@ -277,6 +275,72 @@ pub fn print_cyber_banner() {
     println!("##      #   ## ## ##   ## #  //\\\\ ##    ###  ## ##");
     println!(" ####   #   ####  #### ## ##      ####   #    ### ");
     println!("====================================================");
-    println!(" GT 30 PRO CYBER PRIME v2.0.0 | RUST / MT6897       ");
+    println!(" GT 30 PRO CYBER PRIME v2.3.0 | RUST / MT6897       ");
     println!("====================================================");
+}
+
+const B64_CHARS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+pub fn b64_encode(input: &[u8]) -> String {
+    let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(B64_CHARS[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(B64_CHARS[((triple >> 12) & 0x3f) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(B64_CHARS[((triple >> 6) & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(B64_CHARS[(triple & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+pub fn b64_decode(input: &str) -> Option<Vec<u8>> {
+    let cleaned: Vec<u8> = input
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
+    if cleaned.is_empty() || cleaned.len() % 4 != 0 {
+        return None;
+    }
+    let val = |c: u8| -> Option<u32> {
+        match c {
+            b'A'..=b'Z' => Some((c - b'A') as u32),
+            b'a'..=b'z' => Some((c - b'a' + 26) as u32),
+            b'0'..=b'9' => Some((c - b'0' + 52) as u32),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    };
+    let mut out = Vec::with_capacity((cleaned.len() / 4) * 3);
+    for chunk in cleaned.chunks(4) {
+        let a = val(chunk[0])?;
+        let b = val(chunk[1])?;
+        let c_pad = chunk[2] == b'=';
+        let d_pad = chunk[3] == b'=';
+        if c_pad && !d_pad {
+            return None;
+        }
+        let c = if c_pad { 0 } else { val(chunk[2])? };
+        let d = if d_pad { 0 } else { val(chunk[3])? };
+        let triple = (a << 18) | (b << 12) | (c << 6) | d;
+        out.push(((triple >> 16) & 0xff) as u8);
+        if !c_pad {
+            out.push(((triple >> 8) & 0xff) as u8);
+        }
+        if !d_pad {
+            out.push((triple & 0xff) as u8);
+        }
+    }
+    Some(out)
 }

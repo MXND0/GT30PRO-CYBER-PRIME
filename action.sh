@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — action.sh (v2.0.0)
+# GT 30 PRO CYBER PRIME — action.sh (v2.3.0)
 # Author: CYBERxEVO
 # Cycles profile modes via native Rust engine cyber_prime_d and prints live status.
 
@@ -40,7 +40,7 @@ fi
 sh "$CTL" banner
 printf '  [>] Daemon      : %s\n' "$DAEMON_STATE"
 printf '  [>] Mode Switch : %s:%s -> %s\n' "$CUR_CTRL" "$CUR_PROF" "$NEXT_LABEL"
-printf '  [>] UI-CPU / SF : %s%% | ADPF:%s | HUD:%s | Src:%s\n' "$(_kv hwui_pct)" "$(_kv enable_sf_adpf)" "$(_kv hud_mode)" "$(_kv notif_src)"
+printf '  [>] UI-CPU / SF : %s%% | ADPF:%s | HUD:%s (%ss)\n' "$(_kv hwui_pct)" "$(_kv enable_sf_adpf)" "$(_kv hud_mode)" "$(_kv hud_interval)"
 printf '  [>] XOS Boost   : %s (Active:%s | tran_cpupower=%s)\n' "$(_kv xos_cpu_boost)" "$(_kv eff_cpu_boost)" "$(_kv tran_cpupower)"
 printf '  [>] THERMAL_SAFE: %s [%s] | Sens:%s (RR:%s HWUI:%s%%)\n' "$(_kv ts_mode)" "$(_kv eff_ts_src)" "$(_kv eff_ts_sens)" "$(_kv eff_ts_rr)" "$(_kv eff_ts_hwui)"
 printf '  [>] Panel / FPS : %s Hz | FPS:%s | P95:%sms Jank:%s%%\n' "$(_kv live_sf_hz)" "$(_kv live_fps)" "$(_kv frame_p95_ms)" "$(_kv jank_pct)"
@@ -51,4 +51,4 @@ printf '  [>] CPU Clocks  : L:%sMHz B:%sMHz P:%sMHz\n' "$(_kv cpu_l_mhz)" "$(_kv
 printf '  [>] HAL Status  : %s (%s)\n' "$(_kv thermal_tag)" "$(_kv thermal_label)"
 printf '====================================================\n'
 
-cmd activity start -a AxManager.TOAST -e text "CYBER PRIME v2.0.0 -> $NEXT_LABEL" >/dev/null 2>&1
+cmd activity start -a AxManager.TOAST -e text "CYBER PRIME v2.3.0 -> $NEXT_LABEL" >/dev/null 2>&1

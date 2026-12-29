@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private float dp;
 
     private TextView badgeStatus, txtMode, txtFps, txtPower, txtTemps, txtClocks, txtGame;
+    private TextView txtBridgeInfo;
     private TextView btnAuto, btnEsp, btnBal, btnTs;
     private TextView btnBOff, btnBEsp, btnBGame;
     private TextView btnNsAuto, btnNsApp, btnNsShell, btnNsBoth, btnNsOff;
@@ -52,10 +53,10 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             bg.execute(() -> {
-                ShellBridge.StateData d = ShellBridge.readState();
+                ShellBridge.StateData d = ShellBridge.readState(MainActivity.this);
                 ui.post(() -> renderState(d));
             });
-            ui.postDelayed(this, 2500L);
+            ui.postDelayed(this, 2200L);
         }
     };
 
@@ -70,6 +71,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 101);
         }
         buildUi();
+        bg.execute(() -> ShellBridge.sendHeartbeat(getApplicationContext()));
         startHudService(false);
     }
 
@@ -123,7 +125,7 @@ public class MainActivity extends Activity {
         titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView title = label("CYBER PRIME", 22, theme.accent, true);
-        TextView sub = label("GT 30 PRO · Companion HUD v2.0.0", 10.5f, theme.muted, false);
+        TextView sub = label("GT 30 PRO · Companion HUD v2.0.1", 10.5f, theme.muted, false);
         titleCol.addView(title);
         titleCol.addView(sub);
 
@@ -245,7 +247,7 @@ public class MainActivity extends Activity {
                 startForegroundService(refresh);
                 buildUi();
                 bg.execute(() -> {
-                    ShellBridge.StateData d = ShellBridge.readState();
+                    ShellBridge.StateData d = ShellBridge.readState(MainActivity.this);
                     ui.post(() -> renderState(d));
                 });
             });
@@ -257,18 +259,17 @@ public class MainActivity extends Activity {
         thCard.addView(hsv);
         content.addView(thCard);
 
-        // Card 6: Privilege info
-        LinearLayout infoCard = glassSection("CONEXIÓN AXMANAGER / SHIZUKU", theme.muted);
-        boolean priv = ShellBridge.hasPrivilege(this);
-        infoCard.addView(label(
-            priv ? "● Privilegios AxManager/Shizuku activos (uid=2000)."
-                 : "● Solo lectura de state.json. Autoriza 'Cyber Prime' en AxManager para cambiar modos y enviar heartbeat.",
-            10, priv ? theme.accent : theme.warn, false));
+        // Card 6: IPC bridge status
+        LinearLayout infoCard = glassSection("ENLACE IPC (APP ↔ MOTOR RUST)", theme.muted);
+        txtBridgeInfo = label("● Comprobando enlace IPC...", 10, theme.warn, false);
+        infoCard.addView(txtBridgeInfo);
         infoCard.addView(spacer(6));
         TextView stopBtn = pillBtn("DETENER HUD Y NOTIFICACIÓN", theme.warn, false, v -> {
+            HudOverlayService.setOverlayEnabled(this, false);
             Intent stop = new Intent(this, HudOverlayService.class);
             stop.setAction(HudOverlayService.ACTION_STOP);
             startService(stop);
+            renderOverlayBtn();
             toast("Cyber Prime HUD detenido");
         });
         infoCard.addView(stopBtn);
@@ -297,23 +298,32 @@ public class MainActivity extends Activity {
             return;
         }
         boolean next = !HudOverlayService.isOverlayEnabled(this);
+        HudOverlayService.setOverlayEnabled(this, next);
         Intent i = new Intent(this, HudOverlayService.class);
         i.setAction(HudOverlayService.ACTION_SET_OVERLAY);
         i.putExtra(HudOverlayService.EXTRA_OVERLAY, next);
         startForegroundService(i);
-        toast(next ? "HUD flotante ACTIVADO (arrastra y toca)" : "HUD flotante desactivado");
-        ui.postDelayed(this::renderOverlayBtn, 200);
+        toast(next ? "HUD flotante ACTIVADO (arrastra, toca o cierra con ×)" : "HUD flotante desactivado");
+        renderOverlayBtn();
+        ui.postDelayed(this::renderOverlayBtn, 250);
     }
 
     private void sendCtl(String args) {
         bg.execute(() -> {
             String res = ShellBridge.runCtl(getApplicationContext(), args);
-            ShellBridge.StateData d = ShellBridge.readState();
-            ui.post(() -> {
-                toast(res.isEmpty() ? "Enviado" : res);
-                renderState(d);
-            });
+            ui.post(() -> toast("OK:QUEUED".equals(res) ? "Aplicando: " + args + "..." : res));
         });
+        for (long delay : new long[] { 1300L, 2700L }) {
+            ui.postDelayed(() -> {
+                if (isFinishing() || isDestroyed() || bg.isShutdown()) return;
+                bg.execute(() -> {
+                    ShellBridge.StateData d = ShellBridge.readState(MainActivity.this);
+                    ui.post(() -> {
+                        if (!isFinishing() && !isDestroyed()) renderState(d);
+                    });
+                });
+            }, delay);
+        }
     }
 
     private void renderState(ShellBridge.StateData d) {
@@ -351,6 +361,18 @@ public class MainActivity extends Activity {
         styleEq(btnNsShell, "SHELL".equals(d.notifSrc), theme.accent2);
         styleEq(btnNsBoth, "BOTH".equals(d.notifSrc), theme.accent2);
         styleEq(btnNsOff, "OFF".equals(d.notifSrc), theme.warn);
+
+        if (txtBridgeInfo != null) {
+            if (d.online && d.ipcLinked) {
+                String age = d.stateAgeSec >= 0 ? (" · hace " + d.stateAgeSec + "s") : "";
+                txtBridgeInfo.setText("● Puente IPC activo (Cyber Prime ↔ Rust v" + d.version + ")" + age
+                    + (d.appAlive ? "\n● Heartbeat recibido por el demonio (shell silenciado en AUTO)." : "\n● Enviando heartbeat al demonio..."));
+                txtBridgeInfo.setTextColor(d.stateAgeSec <= 25 ? theme.accent : theme.warn);
+            } else {
+                txtBridgeInfo.setText("● Sin enlace IPC todavía. Instala o reinicia el módulo v2.0.0-fix en AxManager para activar el espejo seguro de state.json.");
+                txtBridgeInfo.setTextColor(theme.warn);
+            }
+        }
 
         renderStyleBtns();
         renderOverlayBtn();

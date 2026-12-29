@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — cyber_ctl.sh (v2.0.0)
+# GT 30 PRO CYBER PRIME — cyber_ctl.sh (v2.3.0)
 # Author: CYBERxEVO
 # Thin POSIX wrapper delegating all CLI commands to native Rust engine cyber_prime_d.
 

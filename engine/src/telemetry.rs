@@ -36,6 +36,7 @@ pub struct Telemetry {
     pub xos_rr_cap: bool,
     pub xos_game_mode: bool,
     pub xos_esports: bool,
+    pub sys_low_power: bool,
     pub tran_cpupower: i32,
 
     pub cpu_l_mhz: i64,
@@ -179,6 +180,7 @@ impl Telemetry {
         self.xos_rr_cap = false;
         self.xos_game_mode = false;
         self.xos_esports = false;
+        self.sys_low_power = false;
         let global = run_cmd("settings", &["list", "global"]);
         for line in global.lines() {
             if let Some((k, v)) = line.split_once('=') {
@@ -188,6 +190,7 @@ impl Telemetry {
                     "tran_high_temperature_limit_refresh_rate" => self.xos_rr_cap = on,
                     "transsion_game_mode" => self.xos_game_mode = on,
                     "os_game_e_sports_mode" => self.xos_esports = on,
+                    "low_power" => self.sys_low_power = on,
                     _ => {}
                 }
             }
@@ -360,6 +363,8 @@ impl Telemetry {
 
         let mut best_fps = 0i32;
         let mut best_ts = 0i64;
+        let mut best_p95 = 0.0f64;
+        let mut best_jank = 0.0f64;
         for layer in p1.into_iter().chain(p2).chain(p3).chain(p4).take(8) {
             let lat = run_cmd("dumpsys", &["SurfaceFlinger", "--latency", layer]);
             let mut ts: Vec<i64> = Vec::with_capacity(128);
@@ -394,14 +399,45 @@ impl Telemetry {
                     if fps >= 1.0 && end_t > best_ts {
                         best_ts = end_t;
                         best_fps = (fps + 0.5) as i32;
+
+                        // Compute REAL frame-time P95 & jank% from the actual game SurfaceView
+                        // instead of dumpsys gfxinfo (which only tracks HWUI UI overlays).
+                        let mut dts: Vec<f64> = Vec::with_capacity(n);
+                        for k in 1..n {
+                            let d_ms = (ts[k] - ts[k - 1]) as f64 / 1_000_000.0;
+                            if (1.0..=250.0).contains(&d_ms) {
+                                dts.push(d_ms);
+                            }
+                        }
+                        if dts.len() >= 5 {
+                            dts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                            let m = dts.len();
+                            let med = dts[m / 2];
+                            let p95_idx = (((m - 1) as f64) * 0.95).round() as usize;
+                            best_p95 = dts[p95_idx.min(m - 1)];
+                            let jank_thr = (med * 1.5).max(med + 3.0);
+                            let janks = dts.iter().filter(|&&d| d > jank_thr).count();
+                            best_jank = (janks as f64 * 100.0) / (m as f64);
+                        } else {
+                            best_p95 = 0.0;
+                            best_jank = 0.0;
+                        }
                     }
                 }
             }
         }
         self.live_fps = best_fps;
+        if best_fps > 0 && best_p95 > 0.0 {
+            self.frame_p95_ms = best_p95;
+            self.jank_pct = best_jank;
+        }
     }
 
     pub fn read_gfxinfo_summary(&mut self, pkg: &str) {
+        // When SurfaceFlinger --latency already provided real game P95/jank%, keep it!
+        if self.live_fps > 0 && self.frame_p95_ms > 0.0 {
+            return;
+        }
         self.jank_pct = 0.0;
         self.frame_p95_ms = 0.0;
         if pkg.is_empty() || pkg == "none" {

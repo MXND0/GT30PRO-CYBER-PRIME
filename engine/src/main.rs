@@ -1,9 +1,10 @@
-//! GT 30 PRO CYBER PRIME v2.0.0 — Native Rust Daemon & CLI (`cyber_prime_d`).
+//! GT 30 PRO CYBER PRIME v2.3.0 — Native Rust Daemon & CLI (`cyber_prime_d`).
 //! Usage:
 //!   cyber_prime_d daemon
 //!   cyber_prime_d ctl <command> [args...]
 
 mod config;
+mod fg_watch;
 mod games;
 mod hud;
 mod json;
@@ -13,13 +14,14 @@ mod thermal;
 mod util;
 
 use config::{save_label, Config, GameRule, GameTsRule};
+use fg_watch::{kill_stale_fg_watch, FgWatcher};
 use games::{
     count_active_games, count_xarena_games, discover_games_all, effective_class, is_active_game,
     resolve_label, user_packages,
 };
-use hud::{cancel_live_hud, is_app_alive, post_live_game_hud};
+use hud::{cancel_live_hud, ensure_notif_icons, post_live_game_hud};
 use state::{aot_idle_step, art_boost_now, write_aot_status, SystemState};
-use telemetry::{fg_pkg, is_screen_awake, Telemetry};
+use telemetry::{is_screen_awake, Telemetry};
 use thermal::{trigger_pretty, ThermalEngine};
 use util::*;
 
@@ -54,8 +56,8 @@ struct SessionStats {
     pwr_cnt: i64,
     xos_rrcap: bool,
     used_boost: bool,
-    last_jank: f64,
-    last_p95: f64,
+    p95_samples: Vec<f64>,
+    jank_samples: Vec<f64>,
 }
 
 impl SessionStats {
@@ -85,8 +87,8 @@ impl SessionStats {
             pwr_cnt: 0,
             xos_rrcap: false,
             used_boost: false,
-            last_jank: 0.0,
-            last_p95: 0.0,
+            p95_samples: Vec::new(),
+            jank_samples: Vec::new(),
         }
     }
 
@@ -103,8 +105,12 @@ impl SessionStats {
             self.max_hal_src = "SKIN".into();
         }
         if t.xos_rr_cap { self.xos_rrcap = true; }
-        if t.jank_pct > 0.0 { self.last_jank = t.jank_pct; }
-        if t.frame_p95_ms > 0.0 { self.last_p95 = t.frame_p95_ms; }
+        if t.jank_pct > 0.0 || t.live_fps >= 5 {
+            self.jank_samples.push(t.jank_pct);
+        }
+        if t.frame_p95_ms > 0.0 {
+            self.p95_samples.push(t.frame_p95_ms);
+        }
     }
 
     fn record_power(&mut self, t: &Telemetry) {
@@ -163,15 +169,26 @@ impl SessionStats {
             "--".into()
         };
 
+        let mut menu_mix = false;
         let fps_str = if !self.fps_samples.is_empty() {
-            let sum: i64 = self.fps_samples.iter().map(|&v| v as i64).sum();
-            let avg = (sum + (self.fps_samples.len() as i64) / 2) / (self.fps_samples.len() as i64);
-            let min = *self.fps_samples.iter().min().unwrap_or(&0);
-            let mut game_s: Vec<i32> = self.fps_samples.iter().copied().filter(|&v| v >= 15).collect();
-            if game_s.len() >= 5 {
-                game_s.sort_unstable();
-                let idx = ((game_s.len() as f64) * 0.05) as usize;
-                let p5 = game_s[idx.min(game_s.len() - 1)];
+            let active_floor = if cls == "COMP" { 40 } else { 15 };
+            let active_s: Vec<i32> = self.fps_samples.iter().copied().filter(|&v| v >= active_floor).collect();
+            let use_active = active_s.len() >= 5 && active_s.len() * 2 >= self.fps_samples.len();
+            if use_active && active_s.len() < self.fps_samples.len() {
+                let low_cnt = self.fps_samples.len() - active_s.len();
+                if low_cnt * 4 >= self.fps_samples.len() {
+                    menu_mix = true;
+                }
+            }
+            let base = if use_active { &active_s } else { &self.fps_samples };
+            let sum: i64 = base.iter().map(|&v| v as i64).sum();
+            let avg = (sum + (base.len() as i64) / 2) / (base.len() as i64);
+            let min = *base.iter().min().unwrap_or(&0);
+            let mut sorted = base.clone();
+            if sorted.len() >= 5 {
+                sorted.sort_unstable();
+                let idx = ((sorted.len() as f64) * 0.05) as usize;
+                let p5 = sorted[idx.min(sorted.len() - 1)];
                 format!("{}/p5:{}/min:{}", avg, p5, min)
             } else {
                 format!("{}/{}", avg, min)
@@ -216,7 +233,17 @@ impl SessionStats {
         let mut extras = String::new();
         if self.xos_rrcap { extras.push_str(" | xos_cap=1"); }
         if self.used_boost { extras.push_str(" | boost=1"); }
-        if self.last_p95 > 0.0 { extras.push_str(&format!(" | p95={:.1}ms", self.last_p95)); }
+        if !self.p95_samples.is_empty() {
+            let mut p95s = self.p95_samples.clone();
+            p95s.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            let med_p95 = p95s[p95s.len() / 2];
+            extras.push_str(&format!(" | p95={:.1}ms", med_p95));
+        }
+        if !self.jank_samples.is_empty() {
+            let avg_jank = self.jank_samples.iter().sum::<f64>() / (self.jank_samples.len() as f64);
+            extras.push_str(&format!(" | jank={:.1}%", avg_jank));
+        }
+        if menu_mix { extras.push_str(" | menu_filtered=1"); }
 
         let line = format!(
             "{} | {} [{}] | {}m | E:{} S:{} TS:{} | bat={}->{} soc={} gpu={} skin={} hal={} mali={} | ts={}({}) | trig={} | hz={} | fps={} | guard={} | pwr={}{}",
@@ -268,20 +295,25 @@ fn run_daemon() {
     let mut tel = Telemetry::new();
 
     SystemState::apply_cached_props();
+    ensure_notif_icons();
     st.boot_hygiene(&cfg);
     let _ = discover_games_all();
     write_aot_status("READY");
+    let fg_watcher = FgWatcher::start();
+    thread::sleep(Duration::from_millis(600));
+    st.fg_watch_on = fg_watcher.is_alive();
 
     let idle_mode = if cfg.control_mode == "AUTO" { "BALANCED" } else { cfg.profile_mode.as_str() };
-    st.apply_unified_state(&cfg, idle_mode, "");
     tel.read_thermal_hal();
     tel.read_battery();
     tel.read_live_rr();
     tel.read_cpu_clocks();
-    st.write_snapshots(&cfg, &tel, idle_mode, "idle", "none", "none", "NONE", "NONE", my_pid, is_app_alive());
+    let low_bat = (tel.pwr_mode == "BAT" && tel.bat_level <= 15) || tel.sys_low_power;
+    st.apply_unified_state(&cfg, idle_mode, "", low_bat);
+    st.write_snapshots(&cfg, &tel, idle_mode, "idle", "none", "none", "NONE", "NONE", my_pid);
     toast(
-        &format!("v{} Rust Ready ({} | T-SAFE:{} | Notif:{})", MODULE_VER, cfg.control_mode, cfg.ts_sens, cfg.notif_src),
-        cfg.enable_notifications && !is_app_alive(),
+        &format!("v{} Rust Ready ({} | T-SAFE:{} | HUD:{}s)", MODULE_VER, cfg.control_mode, cfg.ts_sens, cfg.hud_interval),
+        cfg.enable_notifications,
     );
 
     let mut idle_accum = 0i64;
@@ -289,16 +321,18 @@ fn run_daemon() {
     let mut last_aot_scan = 0i64;
 
     loop {
-        if Path::new(RELOAD_FLAG).exists() {
+        let reload_req = Path::new(RELOAD_FLAG).exists();
+        if reload_req {
             let _ = fs::remove_file(RELOAD_FLAG);
             cfg = Config::load();
             let im = if cfg.control_mode == "AUTO" { "BALANCED" } else { cfg.profile_mode.as_str() };
-            st.apply_unified_state(&cfg, im, "");
             tel.read_thermal_hal();
             tel.read_battery();
             tel.read_live_rr();
             tel.read_cpu_clocks();
-            st.write_snapshots(&cfg, &tel, im, "idle", "none", "none", "NONE", "NONE", my_pid, is_app_alive());
+            let lb = (tel.pwr_mode == "BAT" && tel.bat_level <= 15) || tel.sys_low_power;
+            st.apply_unified_state(&cfg, im, "", lb);
+            st.write_snapshots(&cfg, &tel, im, "idle", "none", "none", "NONE", "NONE", my_pid);
         }
         if Path::new(RESCAN_FLAG).exists() {
             let _ = fs::remove_file(RESCAN_FLAG);
@@ -307,29 +341,37 @@ fn run_daemon() {
             tel.read_live_rr();
             tel.read_cpu_clocks();
             let im = if cfg.control_mode == "AUTO" { "BALANCED" } else { cfg.profile_mode.as_str() };
-            st.write_snapshots(&cfg, &tel, im, "idle", "none", "none", "NONE", "NONE", my_pid, is_app_alive());
+            st.write_snapshots(&cfg, &tel, im, "idle", "none", "none", "NONE", "NONE", my_pid);
         }
 
-        if idle_accum >= cfg.idle_check_interval {
-            idle_accum = 0;
+        if idle_accum >= cfg.idle_check_interval || fg_watcher.is_alive() {
+            let check_aot = idle_accum >= cfg.idle_check_interval;
+            if check_aot {
+                idle_accum = 0;
+            }
+            st.fg_watch_on = fg_watcher.is_alive();
             if is_screen_awake() {
                 screen_off_secs = 0;
-                let fg = fg_pkg();
+                let fg = fg_watcher.current_fg();
                 if is_active_game(&fg) {
-                    watch_game_session(&fg, &mut cfg, &mut st, &mut eng, &mut tel, my_pid);
+                    watch_game_session(&fg, &mut cfg, &mut st, &mut eng, &mut tel, &fg_watcher, my_pid);
                     let im = if cfg.control_mode == "AUTO" { "BALANCED" } else { cfg.profile_mode.as_str() };
-                    st.apply_unified_state(&cfg, im, "");
                     tel.live_fps = 0;
                     tel.jank_pct = 0.0;
                     tel.frame_p95_ms = 0.0;
+                    // Restore unified state FIRST so post-exit telemetry reflects tran_cpupower=0 cleanly
+                    st.apply_unified_state(&cfg, im, "", true);
                     tel.read_thermal_hal();
                     tel.read_battery();
                     tel.read_live_rr();
                     tel.read_cpu_clocks();
-                    st.write_snapshots(&cfg, &tel, im, "idle", "none", "none", "NONE", "NONE", my_pid, is_app_alive());
+                    let lb = (tel.pwr_mode == "BAT" && tel.bat_level <= 15) || tel.sys_low_power;
+                    st.apply_unified_state(&cfg, im, "", lb);
+                    st.fg_watch_on = fg_watcher.is_alive();
+                    st.write_snapshots(&cfg, &tel, im, "idle", "none", "none", "NONE", "NONE", my_pid);
                     continue;
                 }
-            } else {
+            } else if check_aot {
                 screen_off_secs += cfg.idle_check_interval;
                 if screen_off_secs >= 120 {
                     aot_idle_step(&cfg, &mut last_aot_scan);
@@ -348,6 +390,7 @@ fn watch_game_session(
     st: &mut SystemState,
     eng: &mut ThermalEngine,
     tel: &mut Telemetry,
+    fg_watcher: &FgWatcher,
     my_pid: u32,
 ) {
     let mut label = resolve_label(game);
@@ -383,13 +426,24 @@ fn watch_game_session(
         }
     }
     active_mode = target;
-    st.apply_unified_state(cfg, &active_mode, game);
+    let low_bat_init = (tel.pwr_mode == "BAT" && tel.bat_level <= 15) || tel.sys_low_power;
+    st.apply_unified_state(cfg, &active_mode, game, low_bat_init);
     if st.eff_cpu_boost { stats.used_boost = true; }
     stats.record_hz(st, tel);
 
-    let app_on = is_app_alive();
-    st.write_snapshots(cfg, tel, &active_mode, "game", game, &label, &cls, &eng.last_trigger, my_pid, app_on);
-    post_live_game_hud("event", cfg, st, tel, &active_mode, game, &label, &cls, &eng.last_trigger, 0, app_on);
+    let mut ac_warned = false;
+    let mut low_bat_warned = false;
+    if low_bat_init && cfg.xos_cpu_boost != "OFF" && active_mode != "THERMAL_SAFE" {
+        low_bat_warned = true;
+        toast("Batería <=15%: XOS CPU Boost pausado por seguridad", cfg.enable_notifications);
+    }
+    if tel.pwr_mode == "AC" && !tel.xos_bypass && tel.bat_temp_dc >= 390 {
+        ac_warned = true;
+        toast("Carga AC caliente (>=39C): considera activar Bypass Charging", cfg.enable_notifications);
+    }
+
+    st.write_snapshots(cfg, tel, &active_mode, "game", game, &label, &cls, &eng.last_trigger, my_pid);
+    post_live_game_hud("event", cfg, st, tel, &active_mode, game, &label, &cls, &eng.last_trigger, 0);
 
     let mut fg_tick = 0i64;
     let mut thermal_tick = 0i64;
@@ -397,7 +451,8 @@ fn watch_game_session(
     let mut gfx_tick = 0i64;
 
     loop {
-        if Path::new(RELOAD_FLAG).exists() {
+        let reload_req = Path::new(RELOAD_FLAG).exists();
+        if reload_req {
             let _ = fs::remove_file(RELOAD_FLAG);
             *cfg = Config::load();
             label = resolve_label(game);
@@ -415,22 +470,22 @@ fn watch_game_session(
                 stats.add_trigger(&eng.last_trigger);
             }
             active_mode = tgt;
-            st.apply_unified_state(cfg, &active_mode, game);
+            let lb = (tel.pwr_mode == "BAT" && tel.bat_level <= 15) || tel.sys_low_power;
+            st.apply_unified_state(cfg, &active_mode, game, lb);
             if st.eff_cpu_boost { stats.used_boost = true; }
             stats.record_hz(st, tel);
-            let a = is_app_alive();
-            st.write_snapshots(cfg, tel, &active_mode, "game", game, &label, &cls, &eng.last_trigger, my_pid, a);
+            st.write_snapshots(cfg, tel, &active_mode, "game", game, &label, &cls, &eng.last_trigger, my_pid);
             let el_m = (now_epoch() - stats.start_ts).max(0) / 60;
             if cfg.hud_mode == "OFF" {
                 cancel_live_hud();
             } else {
-                post_live_game_hud("event", cfg, st, tel, &active_mode, game, &label, &cls, &eng.last_trigger, el_m, a);
+                post_live_game_hud("event", cfg, st, tel, &active_mode, game, &label, &cls, &eng.last_trigger, el_m);
             }
             notif_tick = 0;
         }
         if Path::new(RESCAN_FLAG).exists() {
             let _ = fs::remove_file(RESCAN_FLAG);
-            st.write_snapshots(cfg, tel, &active_mode, "game", game, &label, &cls, &eng.last_trigger, my_pid, is_app_alive());
+            st.write_snapshots(cfg, tel, &active_mode, "game", game, &label, &cls, &eng.last_trigger, my_pid);
         }
 
         if !pidof_exists(game) {
@@ -456,9 +511,14 @@ fn watch_game_session(
         notif_tick += dt;
         gfx_tick += dt;
 
-        if fg_tick >= cfg.fg_verify_interval {
+        if fg_watcher.is_alive() {
+            let cur_fg = fg_watcher.current_fg();
+            if !cur_fg.is_empty() && cur_fg != game {
+                break;
+            }
+        } else if fg_tick >= cfg.fg_verify_interval {
             fg_tick = 0;
-            let cur_fg = fg_pkg();
+            let cur_fg = fg_watcher.current_fg();
             if !cur_fg.is_empty() && cur_fg != game {
                 break;
             }
@@ -481,7 +541,25 @@ fn watch_game_session(
             stats.record_power(tel);
             stats.record_fps(tel.live_fps);
             stats.record_hz(st, tel);
-            let a = is_app_alive();
+            let lb = (tel.pwr_mode == "BAT" && tel.bat_level <= 15) || tel.sys_low_power;
+            if lb && st.eff_cpu_boost {
+                st.apply_xos_cpu_boost(false);
+                if !low_bat_warned {
+                    low_bat_warned = true;
+                    toast(
+                        if tel.sys_low_power {
+                            "Ahorro de batería activo: XOS CPU Boost pausado"
+                        } else {
+                            "Batería <=15%: XOS CPU Boost pausado por seguridad"
+                        },
+                        cfg.enable_notifications,
+                    );
+                }
+            }
+            if !ac_warned && tel.pwr_mode == "AC" && !tel.xos_bypass && tel.bat_temp_dc >= 390 {
+                ac_warned = true;
+                toast("Carga AC caliente (>=39C): considera activar Bypass Charging", cfg.enable_notifications);
+            }
 
             if tgt != active_mode {
                 if tgt == "THERMAL_SAFE" {
@@ -493,25 +571,25 @@ fn watch_game_session(
                     }
                 }
                 active_mode = tgt;
-                st.apply_unified_state(cfg, &active_mode, game);
+                st.apply_unified_state(cfg, &active_mode, game, lb);
                 if st.eff_cpu_boost { stats.used_boost = true; }
                 stats.record_hz(st, tel);
-                st.write_snapshots(cfg, tel, &active_mode, "game", game, &label, &cls, &eng.last_trigger, my_pid, a);
+                st.write_snapshots(cfg, tel, &active_mode, "game", game, &label, &cls, &eng.last_trigger, my_pid);
                 let el_m = (now - stats.start_ts).max(0) / 60;
-                post_live_game_hud("event", cfg, st, tel, &active_mode, game, &label, &cls, &eng.last_trigger, el_m, a);
+                post_live_game_hud("event", cfg, st, tel, &active_mode, game, &label, &cls, &eng.last_trigger, el_m);
                 notif_tick = 0;
             } else {
                 if active_mode == "THERMAL_SAFE" {
                     stats.add_trigger(&eng.last_trigger);
                 }
-                st.write_snapshots(cfg, tel, &active_mode, "game", game, &label, &cls, &eng.last_trigger, my_pid, a);
+                st.write_snapshots(cfg, tel, &active_mode, "game", game, &label, &cls, &eng.last_trigger, my_pid);
             }
         }
 
-        if notif_tick >= 60 {
+        if notif_tick >= cfg.hud_interval {
             notif_tick = 0;
             let el_m = (now - stats.start_ts).max(0) / 60;
-            post_live_game_hud("tick", cfg, st, tel, &active_mode, game, &label, &cls, &eng.last_trigger, el_m, is_app_alive());
+            post_live_game_hud("tick", cfg, st, tel, &active_mode, game, &label, &cls, &eng.last_trigger, el_m);
         }
 
         thread::sleep(Duration::from_secs(cfg.game_check_interval as u64));
@@ -520,7 +598,7 @@ fn watch_game_session(
     stats.log_summary(cfg, game, &label, &cls, tel);
     cancel_live_hud();
     eng.reset();
-    if cfg.notify_on_exit && !is_app_alive() {
+    if cfg.notify_on_exit {
         let fps_msg = if !stats.fps_samples.is_empty() {
             let sum: i64 = stats.fps_samples.iter().map(|&v| v as i64).sum();
             let avg = (sum + (stats.fps_samples.len() as i64) / 2) / (stats.fps_samples.len() as i64);
@@ -596,19 +674,20 @@ fn run_ctl(args: &[String]) {
             let cur_act = read_status_kv("active_mode");
             let pid = read_trimmed(PID_FILE).parse::<u32>().unwrap_or(0);
 
+            let lb = (tel.pwr_mode == "BAT" && tel.bat_level <= 15) || tel.sys_low_power;
             let (act, trig) = if cur_state == "game" && !cur_game.is_empty() && cur_game != "none" {
                 let mut eng = ThermalEngine::new();
                 let ts = cfg.resolve_ts(&cur_game);
                 let tgt = eng.compute_target(&cfg, &ts, &tel, &cur_cls, &cur_act, true);
-                st.apply_unified_state(&cfg, &tgt, &cur_game);
+                st.apply_unified_state(&cfg, &tgt, &cur_game, lb);
                 (tgt, eng.last_trigger)
             } else {
                 let a = if ctrl == "MANUAL" { prof } else { "BALANCED" };
                 let tr = if a == "THERMAL_SAFE" { "MANUAL" } else { "NONE" };
-                st.apply_unified_state(&cfg, a, "");
+                st.apply_unified_state(&cfg, a, "", lb);
                 (a.to_string(), tr.to_string())
             };
-            st.write_snapshots(&cfg, &tel, &act, if cur_state.is_empty() { "idle" } else { &cur_state }, &cur_game, &cur_lbl, &cur_cls, &trig, pid, is_app_alive());
+            st.write_snapshots(&cfg, &tel, &act, if cur_state.is_empty() { "idle" } else { &cur_state }, &cur_game, &cur_lbl, &cur_cls, &trig, pid);
             write_atomic(RELOAD_FLAG, "");
             println!("OK:CTRL={} PROF={} ACT={} UI_CPU={}% RR={} BOOST={}", ctrl, prof, act, st.current_hwui, st.eff_rr, if st.eff_cpu_boost { "ON" } else { "OFF" });
         }
@@ -700,14 +779,25 @@ fn run_ctl(args: &[String]) {
         }
 
         "notif_src" => {
-            let src = arg(1, "AUTO");
-            if !matches!(src, "AUTO" | "APP" | "SHELL" | "BOTH" | "OFF") {
-                println!("ERR:INVALID_NOTIF_SRC");
-                std::process::exit(1);
-            }
+            let src = if arg(1, "SHELL") == "OFF" { "OFF" } else { "SHELL" };
             Config::set_key("NOTIF_SRC", src);
             write_atomic(RELOAD_FLAG, "");
             println!("OK:NOTIF_SRC={}", src);
+        }
+
+        "hud_interval" => {
+            let iv = match arg(1, "60") {
+                "15" => "15",
+                "30" => "30",
+                "60" => "60",
+                _ => {
+                    println!("ERR:INVALID_HUD_INTERVAL");
+                    std::process::exit(1);
+                }
+            };
+            Config::set_key("HUD_INTERVAL", iv);
+            write_atomic(RELOAD_FLAG, "");
+            println!("OK:HUD_INTERVAL={}", iv);
         }
 
         "set_opt" => {
@@ -718,6 +808,7 @@ fn run_ctl(args: &[String]) {
                 "ENABLE_IDLE_AOT" | "ENABLE_SF_ADPF_HINT" | "KEEP_ADPF_ENABLED" | "GLOBAL_UNCAP_60HZ"
                     | "ENABLE_EMU_MEM_PREP" | "ENABLE_THERMAL_GUARD" | "ENABLE_NOTIFICATIONS"
                     | "NOTIFY_ON_EXIT" | "ENABLE_GAME_MODE_API" | "ENABLE_LIVE_FPS"
+                    | "ENABLE_BG_CONSTANTS"
             );
             if !valid || !matches!(v, "0" | "1") {
                 println!("ERR:INVALID_OPT");
@@ -761,7 +852,7 @@ fn run_ctl(args: &[String]) {
             let pid = read_trimmed(PID_FILE).parse::<u32>().unwrap_or(0);
             st.current_hwui = read_status_kv("hwui_pct").parse().unwrap_or(55);
             st.eff_cpu_boost = tel.tran_cpupower == 1;
-            st.write_snapshots(&cfg, &tel, if cur_act.is_empty() { "BALANCED" } else { &cur_act }, if cur_state.is_empty() { "idle" } else { &cur_state }, &cur_game, &cur_lbl, &cur_cls, &cur_trig, pid, is_app_alive());
+            st.write_snapshots(&cfg, &tel, if cur_act.is_empty() { "BALANCED" } else { &cur_act }, if cur_state.is_empty() { "idle" } else { &cur_state }, &cur_game, &cur_lbl, &cur_cls, &cur_trig, pid);
             print!("{}", fs::read_to_string(STATE_JSON_FILE).unwrap_or_else(|_| "{}".into()));
         }
 
@@ -783,14 +874,13 @@ fn run_ctl(args: &[String]) {
             let pid = read_trimmed(PID_FILE).parse::<u32>().unwrap_or(0);
             let alive = if pid_alive(pid) { 1 } else { 0 };
             let termux_api = if has_bin("termux-notification") { 1 } else { 0 };
-            let app_on = is_app_alive();
             let gm = if st.probe_gm_api() { 1 } else { 0 };
             let b = |v: bool| if v { 1 } else { 0 };
 
             println!("alive={}", alive);
             println!("engine=rust");
             println!("termux_api={}", termux_api);
-            println!("live_app_alive={}", b(app_on));
+            println!("live_app_alive=0");
             println!("live_is_root={}", if is_root() { 1 } else { 0 });
             println!("live_gm_api={}", gm);
             println!("live_sf_hz={}", tel.live_sf_hz);
@@ -819,6 +909,9 @@ fn run_ctl(args: &[String]) {
             println!("live_xos_rr_cap={}", b(tel.xos_rr_cap));
             println!("live_xos_game_mode={}", b(tel.xos_game_mode));
             println!("live_xos_esports={}", b(tel.xos_esports));
+            println!("live_low_power={}", b(tel.sys_low_power));
+            let fg_pid = read_trimmed(FG_WATCH_PID_FILE).parse::<u32>().unwrap_or(0);
+            println!("live_fg_watch={}", if pid_alive(fg_pid) { 1 } else { 0 });
             println!("live_tran_cpupower={}", tel.tran_cpupower);
             println!("live_cpu_l_mhz={}", tel.cpu_l_mhz);
             println!("live_cpu_b_mhz={}", tel.cpu_b_mhz);
@@ -835,6 +928,7 @@ fn run_ctl(args: &[String]) {
             println!("CONTROL_MODE={}", cfg.control_mode);
             println!("PROFILE_MODE={}", cfg.profile_mode);
             println!("HUD_MODE={}", cfg.hud_mode);
+            println!("HUD_INTERVAL={}", cfg.hud_interval);
             println!("NOTIF_SRC={}", cfg.notif_src);
             println!("XOS_CPU_BOOST={}", cfg.xos_cpu_boost);
             println!("TS_MODE={}", cfg.ts_mode);
@@ -853,6 +947,7 @@ fn run_ctl(args: &[String]) {
             println!("ENABLE_EMU_MEM_PREP={}", b(cfg.enable_emu_mem_prep));
             println!("ENABLE_THERMAL_GUARD={}", b(cfg.enable_thermal_guard));
             println!("ENABLE_LIVE_FPS={}", b(cfg.enable_live_fps));
+            println!("ENABLE_BG_CONSTANTS={}", b(cfg.enable_bg_constants));
         }
 
         "apps" => {
@@ -907,10 +1002,11 @@ fn run_ctl(args: &[String]) {
                 rr: match arg(5, "off") { "60" => "60", "90" => "90", "120" => "120", "144" => "144", _ => "off" }.into(),
                 uncap: arg(6, "0") == "1",
                 aot: arg(7, "1") != "0",
+                dnd: arg(8, "0") == "1",
             };
             GameRule::save(pkg, &r);
             write_atomic(RELOAD_FLAG, "");
-            println!("OK:RULE={}|cls={}|rr={}|uncap={}|aot={}", pkg, r.cls, r.rr, if r.uncap { 1 } else { 0 }, if r.aot { 1 } else { 0 });
+            println!("OK:RULE={}|cls={}|rr={}|uncap={}|aot={}|dnd={}", pkg, r.cls, r.rr, if r.uncap { 1 } else { 0 }, if r.aot { 1 } else { 0 }, if r.dnd { 1 } else { 0 });
         }
 
         "add" => {
@@ -1006,6 +1102,7 @@ fn run_ctl(args: &[String]) {
         }
 
         "uninstall_rollback" => {
+            kill_stale_fg_watch();
             let mut st = SystemState::new();
             st.full_rollback();
             cancel_live_hud();
@@ -1019,8 +1116,113 @@ fn run_ctl(args: &[String]) {
             println!("  [>] Active Games: {} (XArena: {})", g, x);
         }
 
+        "export_cfg" => {
+            let mut blob = String::from("CYBER_PRIME_BACKUP_V1\n");
+            let push_sec = |dst: &mut String, tag: &str, path: &str| {
+                dst.push_str(&format!("===SEC:{}===\n", tag));
+                if let Ok(raw) = fs::read_to_string(path) {
+                    dst.push_str(&raw);
+                    if !raw.ends_with('\n') && !raw.is_empty() {
+                        dst.push('\n');
+                    }
+                }
+            };
+            push_sec(&mut blob, "CONFIG", CONFIG_FILE);
+            push_sec(&mut blob, "RULES", GAME_RULES);
+            push_sec(&mut blob, "TSRULES", GAME_TS_RULES);
+            push_sec(&mut blob, "LABELS", GAME_LABELS);
+            println!("OK:B64={}", b64_encode(blob.as_bytes()));
+        }
+
+        "import_cfg" => {
+            let b64 = arg(1, "");
+            if b64.is_empty() || b64.len() > 65536 {
+                println!("ERR:INVALID_B64");
+                std::process::exit(1);
+            }
+            let Some(bytes) = b64_decode(b64) else {
+                println!("ERR:DECODE_FAILED");
+                std::process::exit(1);
+            };
+            let Ok(text) = String::from_utf8(bytes) else {
+                println!("ERR:INVALID_UTF8");
+                std::process::exit(1);
+            };
+            if !text.starts_with("CYBER_PRIME_BACKUP_V1\n") {
+                println!("ERR:INVALID_MAGIC");
+                std::process::exit(1);
+            }
+            let mut cur_sec = "";
+            let mut s_cfg = String::new();
+            let mut s_rules = String::new();
+            let mut s_ts = String::new();
+            let mut s_lbl = String::new();
+            for line in text.lines().skip(1) {
+                let l = line.trim_end_matches('\r');
+                match l {
+                    "===SEC:CONFIG===" => cur_sec = "CONFIG",
+                    "===SEC:RULES===" => cur_sec = "RULES",
+                    "===SEC:TSRULES===" => cur_sec = "TSRULES",
+                    "===SEC:LABELS===" => cur_sec = "LABELS",
+                    _ => match cur_sec {
+                        "CONFIG" => { s_cfg.push_str(l); s_cfg.push('\n'); }
+                        "RULES" => { s_rules.push_str(l); s_rules.push('\n'); }
+                        "TSRULES" => { s_ts.push_str(l); s_ts.push('\n'); }
+                        "LABELS" => { s_lbl.push_str(l); s_lbl.push('\n'); }
+                        _ => {}
+                    }
+                }
+            }
+            let mut restored = 0usize;
+            if !s_cfg.trim().is_empty() {
+                write_atomic(CONFIG_FILE, &s_cfg);
+                chmod_world_readable(CONFIG_FILE);
+                restored += 1;
+            }
+            write_atomic(GAME_RULES, &s_rules);
+            chmod_world_readable(GAME_RULES);
+            restored += 1;
+            write_atomic(GAME_TS_RULES, &s_ts);
+            chmod_world_readable(GAME_TS_RULES);
+            restored += 1;
+            write_atomic(GAME_LABELS, &s_lbl);
+            chmod_world_readable(GAME_LABELS);
+            restored += 1;
+            write_atomic(RELOAD_FLAG, "");
+            println!("OK:IMPORTED_SECTIONS={}", restored);
+        }
+
+        "io_bench" => {
+            let path = format!("{}/.io_bench_tmp", STATE_DIR);
+            let buf = vec![0xA5u8; 1_048_576];
+            let t0 = std::time::Instant::now();
+            let write_ok = fs::File::create(&path)
+                .and_then(|mut f| {
+                    use std::io::Write;
+                    f.write_all(&buf)?;
+                    f.sync_all()
+                })
+                .is_ok();
+            let wr_ms = t0.elapsed().as_secs_f64() * 1000.0;
+            if !write_ok {
+                let _ = fs::remove_file(&path);
+                println!("ERR:IO_WRITE_FAILED");
+                std::process::exit(1);
+            }
+            let t1 = std::time::Instant::now();
+            let read_len = fs::read(&path).map(|v| v.len()).unwrap_or(0);
+            let rd_ms = t1.elapsed().as_secs_f64() * 1000.0;
+            let _ = fs::remove_file(&path);
+            let wr_mb_s = if wr_ms > 0.01 { 1000.0 / wr_ms } else { 9999.0 };
+            let rd_mb_s = if rd_ms > 0.01 { 1000.0 / rd_ms } else { 9999.0 };
+            println!(
+                "OK:IO_1MB WRITE={:.2}ms ({:.0} MB/s) | READ={:.2}ms ({:.0} MB/s) | BYTES={}",
+                wr_ms, wr_mb_s, rd_ms, rd_mb_s, read_len
+            );
+        }
+
         _ => {
-            println!("Usage: cyber_prime_d {{daemon|ctl <set|set_ts|set_game_ts|del_game_ts|set_sens|set_cpuboost|notif_src|set_opt|hud|status|status_json|apps|set_label|set_rule|add|del|rescan|silence_ui|art_boost|reload|restart|log|uninstall_rollback|banner>}}");
+            println!("Usage: cyber_prime_d {{daemon|ctl <set|set_ts|set_game_ts|del_game_ts|set_sens|set_cpuboost|notif_src|hud_interval|set_opt|hud|status|status_json|apps|set_label|set_rule|add|del|rescan|silence_ui|art_boost|export_cfg|import_cfg|io_bench|reload|restart|log|uninstall_rollback|banner>}}");
             std::process::exit(1);
         }
     }

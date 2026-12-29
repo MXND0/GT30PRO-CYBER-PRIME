@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# GT 30 PRO CYBER PRIME — service.sh (v2.0.0)
+# GT 30 PRO CYBER PRIME — service.sh (v2.3.0)
 # Author: CYBERxEVO
 # Launches the native ARM64 Rust daemon (cyber_prime_d).
 
