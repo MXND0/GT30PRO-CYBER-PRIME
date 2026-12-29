@@ -105,13 +105,13 @@ Este proyecto sigue dos políticas estrictas: **Zero-Debloat** y **Zero-Placebo*
 
 ## Capturas de pantalla reales (Infinix GT 30 Pro · WebUI en AxManager)
 
-| Plugin en AxManager | `[01] ESTADO` · Telemetría en vivo | `[02] T-SAFE` · Plantilla Global |
+| Plugin en AxManager (`v2.3.0`) | `[01] ESTADO` · Telemetría + `FG:EVT` | `[02] T-SAFE` · Plantilla Global |
 | :---: | :---: | :---: |
 | ![AxManager Plugin](docs/screenshots/01-axmanager-plugin.jpg) | ![Estado y Telemetría](docs/screenshots/02-estado-telemetria.jpg) | ![Pre-configurador T-SAFE](docs/screenshots/03-tsafe-global.jpg) |
 
-| `[03] JUEGOS` · XArena y T-SAFE por juego | `[04] MANUAL` · 11 Temas Cyberpunk e Historial |
-| :---: | :---: |
-| ![Juegos y T-SAFE por juego](docs/screenshots/04-juegos-tsafe.jpg) | ![Temas Cyberpunk y Manual](docs/screenshots/05-temas-manual.jpg) |
+| `[03] JUEGOS` · XArena, DND y T-SAFE por juego | `[04] MANUAL` · 11 Temas Cyberpunk | `[04] MANUAL` · Acciones, I/O y Base64 |
+| :---: | :---: | :---: |
+| ![Juegos y T-SAFE por juego](docs/screenshots/04-juegos-tsafe.jpg) | ![Temas Cyberpunk](docs/screenshots/05-temas-manual.jpg) | ![Acciones, I/O 1MB y Base64](docs/screenshots/06-acciones-backup.jpg) |
 
 ---
 
